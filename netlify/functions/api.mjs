@@ -264,10 +264,12 @@ function feedData(data, user) {
   const kstNow = new Date(Date.now() + 9 * 3600000);
   const curYm = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
   const visibleEvents = data.events.filter(e => e.status !== '숨김');
+  const COUNTED_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']); // 기타 제외
   const participation = userId => {
     let total = 0;
     let month = 0;
     for (const e of visibleEvents) {
+      if (!COUNTED_CATEGORIES.has(e.category)) continue;
       if ((e.attendance || {})[userId] === 'yes') {
         total += 1;
         if (String(e.start).slice(0, 7) === curYm) month += 1;
@@ -434,6 +436,8 @@ export default async (req) => {
       if (!id || !status) return json({ error: '잘못된 참석 요청이에요.' }, 400);
       const ev = data.events.find(e => e.id === id && e.status !== '숨김');
       if (!ev) return json({ error: '일정을 찾을 수 없어요.' }, 404);
+      const todayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      if (String(ev.start).slice(0, 10) < todayKst) return json({ error: '지난 일정에는 참석할 수 없어요.' }, 400);
       ev.attendance = ev.attendance || {};
       if (ev.attendance[me.id] === status) delete ev.attendance[me.id]; // 같은 버튼 → 취소
       else ev.attendance[me.id] = status;

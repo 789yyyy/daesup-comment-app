@@ -752,19 +752,27 @@ function openEventDetail(ev) {
   }
 
   // ---- 참석 여부 ----
+  const past = eventDateKey(ev.start) < ymd(new Date());
   const rsvpBox = document.createElement('div');
   rsvpBox.className = 'rsvp-box';
-  const btns = document.createElement('div');
-  btns.className = 'rsvp-btns';
-  [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'rsvp-btn' + (ev.myRsvp === st ? ` active ${st}` : '');
-    b.textContent = label;
-    b.addEventListener('click', () => rsvp(ev.id, st));
-    btns.append(b);
-  });
-  rsvpBox.append(btns);
+  if (past) {
+    const note = document.createElement('p');
+    note.className = 'help';
+    note.textContent = '지난 일정이라 참석 변경은 할 수 없어요.';
+    rsvpBox.append(note);
+  } else {
+    const btns = document.createElement('div');
+    btns.className = 'rsvp-btns';
+    [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rsvp-btn' + (ev.myRsvp === st ? ` active ${st}` : '');
+      b.textContent = label;
+      b.addEventListener('click', () => rsvp(ev.id, st));
+      btns.append(b);
+    });
+    rsvpBox.append(btns);
+  }
 
   const summary = document.createElement('div');
   summary.className = 'rsvp-summary';
