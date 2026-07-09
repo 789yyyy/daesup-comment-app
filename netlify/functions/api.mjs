@@ -6,7 +6,19 @@ const DATA_KEY = 'data';
 const SESSION_TTL_DAYS = 7;
 const COOKIE_NAME = 'wavy_sid';
 const EVENT_CATEGORIES = ['방탈출', '크라임씬', '보드게임', '기타'];
+const COUNTED_EVENT_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']); // 참여 카운트 대상(기타 제외)
 const POST_CATEGORIES = ['공지사항', '자유게시판'];
+
+// 사용자의 실제 이벤트 참석 총합(카운트 대상 카테고리, RSVP yes)
+function actualEventCount(data, userId) {
+  let n = 0;
+  for (const e of data.events) {
+    if (e.status === '숨김') continue;
+    if (!COUNTED_EVENT_CATEGORIES.has(e.category)) continue;
+    if ((e.attendance || {})[userId] === 'yes') n += 1;
+  }
+  return n;
+}
 
 function sessionSecret() {
   return process.env.SESSION_SECRET || 'dev-insecure-secret-change-me';
@@ -264,18 +276,18 @@ function feedData(data, user) {
   const kstNow = new Date(Date.now() + 9 * 3600000);
   const curYm = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
   const visibleEvents = data.events.filter(e => e.status !== '숨김');
-  const COUNTED_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']); // 기타 제외
-  const participation = userId => {
-    let total = 0;
+  const participation = user => {
+    let actual = 0;
     let month = 0;
     for (const e of visibleEvents) {
-      if (!COUNTED_CATEGORIES.has(e.category)) continue;
-      if ((e.attendance || {})[userId] === 'yes') {
-        total += 1;
+      if (!COUNTED_EVENT_CATEGORIES.has(e.category)) continue;
+      if ((e.attendance || {})[user.id] === 'yes') {
+        actual += 1;
         if (String(e.start).slice(0, 7) === curYm) month += 1;
       }
     }
-    return { month, total };
+    const base = Number(user.countAdjust) || 0; // 관리자 수동 조정(이전 기록)
+    return { month, total: actual + base, base };
   };
   const result = {
     settings: data.settings,
@@ -285,7 +297,7 @@ function feedData(data, user) {
     members: data.users
       .filter(u => u.status === 'approved')
       .sort((a, b) => (roleOrder[a.role] ?? 2) - (roleOrder[b.role] ?? 2) || a.id.localeCompare(b.id))
-      .map(u => ({ id: u.id, role: u.role, ...participation(u.id) }))
+      .map(u => ({ id: u.id, role: u.role, ...participation(u) }))
   };
   // 대기 목록: 관리자·운영자 / 전체 사용자(등급관리): 관리자만
   if (staffOrAdmin) {
@@ -503,6 +515,19 @@ export default async (req) => {
       if (targetId === me.id) return json({ error: '자신은 삭제할 수 없어요.' }, 400);
       if (!data.users.some(u => u.id === targetId)) return json({ error: '사용자를 찾을 수 없어요.' }, 404);
       data.users = data.users.filter(u => u.id !== targetId);
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
+    if (req.method === 'POST' && action === 'set-count') {
+      if (!isAdmin) return json({ error: '관리자만 할 수 있어요.' }, 403);
+      const targetId = oneLine(body.userId, 40);
+      const total = Math.floor(Number(body.total));
+      if (!Number.isFinite(total) || total < 0) return json({ error: '횟수 값이 올바르지 않아요.' }, 400);
+      const user = data.users.find(u => u.id === targetId);
+      if (!user) return json({ error: '사용자를 찾을 수 없어요.' }, 404);
+      // 표시 총합 = 실제 참석 + 조정값 → 원하는 총합이 되도록 조정값 계산
+      user.countAdjust = total - actualEventCount(data, targetId);
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });
     }

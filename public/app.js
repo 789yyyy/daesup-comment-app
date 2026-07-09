@@ -366,26 +366,33 @@ function renderMembers() {
 }
 
 const COUNTED_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']);
+
+async function setMemberCount(userId, total) {
+  try {
+    const result = await api('set-count', { method: 'POST', body: JSON.stringify({ userId, total }) });
+    updateFromFeed(result.feed);
+    const fresh = state.members.find(m => m.id === userId);
+    document.querySelector('.modal-overlay')?.remove();
+    if (fresh) openMemberDetail(fresh);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
 function openMemberDetail(member) {
   const { body } = createModal(`${member.id} · ${roleLabel(member.role)}`);
   const attended = state.events
     .filter(e => (e.going || []).includes(member.id) && COUNTED_CATEGORIES.has(e.category))
     .sort((a, b) => timeValue(b.start) - timeValue(a.start));
+  const base = member.base || 0;
+  const total = member.total || 0;
 
   const sum = document.createElement('p');
   sum.className = 'help';
-  sum.textContent = `참여 내역 (방탈출·크라임씬·보드게임) · 총 ${attended.length}회`;
+  sum.textContent = `참여 내역 (방탈출·크라임씬·보드게임) · 총 ${total}회`;
   body.append(sum);
 
-  if (!attended.length) {
-    const p = document.createElement('p');
-    p.className = 'help';
-    p.textContent = '아직 참여한 일정이 없어요.';
-    body.append(p);
-    return;
-  }
-
-  // 카테고리별 횟수
+  // 카테고리별 횟수 (실제 참석 기준)
   const catRow = document.createElement('div');
   catRow.className = 'cat-counts';
   ['방탈출', '크라임씬', '보드게임'].forEach(c => {
@@ -401,6 +408,7 @@ function openMemberDetail(member) {
   });
   body.append(catRow);
 
+  // 월별 (실제 참석)
   const groups = {};
   attended.forEach(e => {
     const ym = String(e.start).slice(0, 7);
@@ -413,6 +421,44 @@ function openMemberDetail(member) {
     row.textContent = `${y}년 ${Number(m)}월 · ${groups[ym].length}회`;
     body.append(row);
   });
+
+  // 이전(수동) 기록
+  if (base) {
+    const row = document.createElement('div');
+    row.className = 'month-row base-row';
+    row.textContent = `이전 참여 기록 · ${base > 0 ? '+' : ''}${base}회`;
+    body.append(row);
+  }
+  if (!attended.length && !base) {
+    const p = document.createElement('p');
+    p.className = 'help';
+    p.textContent = '아직 참여한 일정이 없어요.';
+    body.append(p);
+  }
+
+  // 관리자: 총 횟수 수정 (이후 일정 참석마다 +1)
+  if (state.me?.role === 'admin') {
+    const form = document.createElement('form');
+    form.className = 'count-edit';
+    const label = document.createElement('span');
+    label.className = 'count-edit-label';
+    label.textContent = '총 횟수 수정';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.value = String(total);
+    input.className = 'count-input';
+    const btn = document.createElement('button');
+    btn.className = 'primary-btn';
+    btn.type = 'submit';
+    btn.textContent = '저장';
+    form.append(label, input, btn);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      setMemberCount(member.id, Number(input.value));
+    });
+    body.append(form);
+  }
 }
 
 // ===== 렌더링: 관리자 =====
