@@ -996,3 +996,26 @@ html[data-theme="dark"] .role-badge { background: rgba(127,180,255,.16); color: 
 }
 .base-row { color: var(--muted); font-weight: 700; }
 html[data-theme="dark"] .count-input { background: #0f1a2b; color: var(--text); border-color: var(--line); }
+
+/* 연방모드 */
+.fed-parts { display: grid; gap: 8px; }
+.parts-list { display: grid; gap: 8px; }
+.part-row { display: flex; align-items: center; gap: 8px; }
+.part-row .part-cat {
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+  background: #fff; color: var(--text);
+}
+.part-row .part-name-input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+  background: #fff; color: var(--text);
+}
+.part-rm { padding: 8px 12px; }
+.part-block {
+  margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);
+}
+.part-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.part-name { font-weight: 800; color: var(--text); }
+.part-block .rsvp-box { margin-top: 8px; padding-top: 0; border-top: 0; }
+html[data-theme="dark"] .part-row .part-cat,
+html[data-theme="dark"] .part-row .part-name-input { background: #0f1a2b; color: var(--text); border-color: var(--line); }

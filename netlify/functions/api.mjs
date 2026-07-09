@@ -9,13 +9,18 @@ const EVENT_CATEGORIES = ['방탈출', '크라임씬', '보드게임', '기타']
 const COUNTED_EVENT_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']); // 참여 카운트 대상(기타 제외)
 const POST_CATEGORIES = ['공지사항', '자유게시판'];
 
-// 사용자의 실제 이벤트 참석 총합(카운트 대상 카테고리, RSVP yes)
+// 사용자의 실제 이벤트 참석 총합(카운트 대상 카테고리, RSVP yes). 연방은 슬롯별 합산.
 function actualEventCount(data, userId) {
   let n = 0;
   for (const e of data.events) {
     if (e.status === '숨김') continue;
-    if (!COUNTED_EVENT_CATEGORIES.has(e.category)) continue;
-    if ((e.attendance || {})[userId] === 'yes') n += 1;
+    if (e.federation) {
+      for (const p of e.parts || []) {
+        if (COUNTED_EVENT_CATEGORIES.has(p.category) && (p.attendance || {})[userId] === 'yes') n += 1;
+      }
+    } else if (COUNTED_EVENT_CATEGORIES.has(e.category) && (e.attendance || {})[userId] === 'yes') {
+      n += 1;
+    }
   }
   return n;
 }
@@ -245,29 +250,39 @@ function feedData(data, user) {
         up: v.up, down: v.down, myVote: v.myVote
       };
     });
+  const summarize = att => {
+    const entries = Object.entries(att || {});
+    return {
+      going: entries.filter(([, s]) => s === 'yes').map(([id]) => nameOf(id)),
+      maybe: entries.filter(([, s]) => s === 'maybe').map(([id]) => nameOf(id)),
+      notGoing: entries.filter(([, s]) => s === 'no').length,
+      myRsvp: uid ? ((att || {})[uid] || null) : null
+    };
+  };
   const events = data.events
     .filter(e => e.status !== '숨김')
     .sort((a, b) => timeValue(a.start) - timeValue(b.start))
     .map(e => {
-      const att = e.attendance || {};
-      const entries = Object.entries(att);
-      return {
+      const common = {
         id: e.id,
         authorId: e.authorId,
         author: nameOf(e.authorId),
         title: e.title || '',
-        category: e.category || '기타',
         start: e.start,
         end: e.end || '',
         allDay: Boolean(e.allDay),
         location: e.location || '',
         description: e.description || '',
-        mine: e.authorId === uid,
-        going: entries.filter(([, s]) => s === 'yes').map(([id]) => nameOf(id)),
-        maybe: entries.filter(([, s]) => s === 'maybe').map(([id]) => nameOf(id)),
-        notGoing: entries.filter(([, s]) => s === 'no').length,
-        myRsvp: uid ? (att[uid] || null) : null
+        mine: e.authorId === uid
       };
+      if (e.federation) {
+        return {
+          ...common,
+          federation: true,
+          parts: (e.parts || []).map(p => ({ id: p.id, category: p.category, name: p.name || '', ...summarize(p.attendance) }))
+        };
+      }
+      return { ...common, category: e.category || '기타', ...summarize(e.attendance) };
     });
 
   const staffOrAdmin = admin || user?.role === 'staff';
@@ -279,11 +294,15 @@ function feedData(data, user) {
   const participation = user => {
     let actual = 0;
     let month = 0;
+    const inMonth = e => String(e.start).slice(0, 7) === curYm;
+    const hit = e => { actual += 1; if (inMonth(e)) month += 1; };
     for (const e of visibleEvents) {
-      if (!COUNTED_EVENT_CATEGORIES.has(e.category)) continue;
-      if ((e.attendance || {})[user.id] === 'yes') {
-        actual += 1;
-        if (String(e.start).slice(0, 7) === curYm) month += 1;
+      if (e.federation) {
+        for (const p of e.parts || []) {
+          if (COUNTED_EVENT_CATEGORIES.has(p.category) && (p.attendance || {})[user.id] === 'yes') hit(e);
+        }
+      } else if (COUNTED_EVENT_CATEGORIES.has(e.category) && (e.attendance || {})[user.id] === 'yes') {
+        hit(e);
       }
     }
     const base = Number(user.countAdjust) || 0; // 관리자 수동 조정(이전 기록)
@@ -427,16 +446,30 @@ export default async (req) => {
       if (!title) return json({ error: '일정 제목을 입력해 주세요.' }, 400);
       if (!start || Number.isNaN(new Date(start).getTime())) return json({ error: '시작 날짜/시간이 올바르지 않아요.' }, 400);
       const end = oneLine(body.end || '', 40);
-      const category = EVENT_CATEGORIES.includes(body.category) ? body.category : '기타';
-      data.events.push({
-        id: makeId('event'), authorId: me.id, title, start, category,
+      const base = {
+        id: makeId('event'), authorId: me.id, title, start,
         end: end && !Number.isNaN(new Date(end).getTime()) ? end : '',
         allDay: Boolean(body.allDay),
         location: oneLine(body.location || '', 100),
         description: cleanText(body.description || '', 1000),
-        attendance: {},
         createdAt: nowISO(), status: '게시'
-      });
+      };
+      if (body.federation) {
+        // 연방모드: 한 일정에 여러 카테고리 슬롯, 참석은 슬롯별
+        const parts = (Array.isArray(body.parts) ? body.parts : [])
+          .map(p => ({
+            id: makeId('part'),
+            category: EVENT_CATEGORIES.includes(p.category) ? p.category : '기타',
+            name: oneLine(p.name || '', 40),
+            attendance: {}
+          }))
+          .slice(0, 12);
+        if (!parts.length) return json({ error: '연방모드는 카테고리 슬롯을 1개 이상 추가해 주세요.' }, 400);
+        data.events.push({ ...base, federation: true, parts });
+      } else {
+        const category = EVENT_CATEGORIES.includes(body.category) ? body.category : '기타';
+        data.events.push({ ...base, category, attendance: {} });
+      }
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });
     }
@@ -450,9 +483,18 @@ export default async (req) => {
       if (!ev) return json({ error: '일정을 찾을 수 없어요.' }, 404);
       const todayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
       if (String(ev.start).slice(0, 10) < todayKst) return json({ error: '지난 일정에는 참석할 수 없어요.' }, 400);
-      ev.attendance = ev.attendance || {};
-      if (ev.attendance[me.id] === status) delete ev.attendance[me.id]; // 같은 버튼 → 취소
-      else ev.attendance[me.id] = status;
+      let target;
+      if (ev.federation) {
+        const part = (ev.parts || []).find(p => p.id === oneLine(body.partId, 100));
+        if (!part) return json({ error: '참석할 항목을 찾을 수 없어요.' }, 404);
+        part.attendance = part.attendance || {};
+        target = part.attendance;
+      } else {
+        ev.attendance = ev.attendance || {};
+        target = ev.attendance;
+      }
+      if (target[me.id] === status) delete target[me.id]; // 같은 버튼 → 취소
+      else target[me.id] = status;
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });
     }

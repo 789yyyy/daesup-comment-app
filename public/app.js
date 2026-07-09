@@ -381,9 +381,17 @@ async function setMemberCount(userId, total) {
 
 function openMemberDetail(member) {
   const { body } = createModal(`${member.id} · ${roleLabel(member.role)}`);
-  const attended = state.events
-    .filter(e => (e.going || []).includes(member.id) && COUNTED_CATEGORIES.has(e.category))
-    .sort((a, b) => timeValue(b.start) - timeValue(a.start));
+  const attended = [];
+  state.events.forEach(e => {
+    if (e.federation) {
+      (e.parts || []).forEach(p => {
+        if (COUNTED_CATEGORIES.has(p.category) && (p.going || []).includes(member.id)) attended.push({ category: p.category, start: e.start });
+      });
+    } else if (COUNTED_CATEGORIES.has(e.category) && (e.going || []).includes(member.id)) {
+      attended.push({ category: e.category, start: e.start });
+    }
+  });
+  attended.sort((a, b) => timeValue(b.start) - timeValue(a.start));
   const base = member.base || 0;
   const total = member.total || 0;
 
@@ -717,8 +725,8 @@ function renderCalendar() {
     evs.slice(0, 3).forEach(ev => {
       const chip = document.createElement('div');
       chip.className = 'cal-event';
-      chip.textContent = ev.title;
-      chip.style.background = categoryColor(ev.category);
+      chip.textContent = (ev.federation ? '🔗 ' : '') + ev.title;
+      chip.style.background = ev.federation ? FED_COLOR : categoryColor(ev.category);
       chip.addEventListener('click', e => { e.stopPropagation(); openEventDetail(ev); });
       cell.append(chip);
     });
@@ -734,10 +742,17 @@ function renderCalendar() {
   host.append(grid);
 }
 
+const FED_COLOR = '#7c5cff';
+function eventHasCategory(e, cat) {
+  return e.federation ? (e.parts || []).some(p => p.category === cat) : e.category === cat;
+}
+function eventGoingNames(e) {
+  return e.federation ? [...new Set((e.parts || []).flatMap(p => p.going || []))] : (e.going || []);
+}
 function filteredEvents() {
   return state.eventFilter === 'all'
     ? state.events
-    : state.events.filter(e => e.category === state.eventFilter);
+    : state.events.filter(e => eventHasCategory(e, state.eventFilter));
 }
 
 function listFilteredEvents() {
@@ -779,15 +794,16 @@ function renderEventList() {
     const t = document.createElement('span');
     t.className = 'event-title';
     t.textContent = ev.title;
-    titleRow.append(categoryBadge(ev.category), t);
+    titleRow.append(ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category), t);
     const meta = document.createElement('div');
     meta.className = 'event-meta';
     meta.textContent = [ev.location, `🙂 ${ev.author}`].filter(Boolean).join(' · ');
     body.append(titleRow, meta);
-    if (ev.going.length) {
+    const goingNames = eventGoingNames(ev);
+    if (goingNames.length) {
       const att = document.createElement('div');
       att.className = 'event-attendees';
-      att.textContent = `✅ 참석 ${ev.going.length}: ${ev.going.join(', ')}`;
+      att.textContent = `✅ 참석 ${goingNames.length}: ${goingNames.join(', ')}`;
       body.append(att);
     }
     if (ev.description) {
@@ -811,9 +827,9 @@ function renderEventList() {
   }
 }
 
-async function rsvp(eventId, status) {
+async function rsvp(eventId, status, partId) {
   try {
-    const result = await api('rsvp', { method: 'POST', body: JSON.stringify({ eventId, status }) });
+    const result = await api('rsvp', { method: 'POST', body: JSON.stringify({ eventId, status, partId }) });
     updateFromFeed(result.feed);
     const fresh = state.events.find(e => e.id === eventId);
     document.querySelector('.modal-overlay')?.remove();
@@ -823,11 +839,51 @@ async function rsvp(eventId, status) {
   }
 }
 
+function buildRsvpBox(ev, part, past) {
+  const target = part || ev; // going/maybe/notGoing/myRsvp 보유
+  const box = document.createElement('div');
+  box.className = 'rsvp-box';
+  if (past) {
+    const note = document.createElement('p');
+    note.className = 'help';
+    note.textContent = '지난 일정이라 참석 변경은 할 수 없어요.';
+    box.append(note);
+  } else {
+    const btns = document.createElement('div');
+    btns.className = 'rsvp-btns';
+    [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rsvp-btn' + (target.myRsvp === st ? ` active ${st}` : '');
+      b.textContent = label;
+      b.addEventListener('click', () => rsvp(ev.id, st, part ? part.id : undefined));
+      btns.append(b);
+    });
+    box.append(btns);
+  }
+  const summary = document.createElement('div');
+  summary.className = 'rsvp-summary';
+  const line = (label, names, count) => {
+    const p = document.createElement('p');
+    p.className = 'rsvp-line';
+    const b = document.createElement('b');
+    b.textContent = `${label} ${names ? names.length : count}`;
+    p.append(b);
+    if (names && names.length) p.append(document.createTextNode(` · ${names.join(', ')}`));
+    summary.append(p);
+  };
+  line('✅ 참석', target.going);
+  line('🤔 미정', target.maybe);
+  line('❌ 불참', null, target.notGoing);
+  box.append(summary);
+  return box;
+}
+
 function openEventDetail(ev) {
   const { body, close } = createModal(ev.title || '일정');
   const badgeRow = document.createElement('div');
   badgeRow.className = 'detail-badge';
-  badgeRow.append(categoryBadge(ev.category));
+  badgeRow.append(ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category));
   body.append(badgeRow);
   const add = (label, val) => {
     if (!val) return;
@@ -850,43 +906,25 @@ function openEventDetail(ev) {
 
   // ---- 참석 여부 ----
   const past = eventDateKey(ev.start) < ymd(new Date());
-  const rsvpBox = document.createElement('div');
-  rsvpBox.className = 'rsvp-box';
-  if (past) {
-    const note = document.createElement('p');
-    note.className = 'help';
-    note.textContent = '지난 일정이라 참석 변경은 할 수 없어요.';
-    rsvpBox.append(note);
-  } else {
-    const btns = document.createElement('div');
-    btns.className = 'rsvp-btns';
-    [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'rsvp-btn' + (ev.myRsvp === st ? ` active ${st}` : '');
-      b.textContent = label;
-      b.addEventListener('click', () => rsvp(ev.id, st));
-      btns.append(b);
+  if (ev.federation) {
+    (ev.parts || []).forEach(part => {
+      const block = document.createElement('div');
+      block.className = 'part-block';
+      const head = document.createElement('div');
+      head.className = 'part-head';
+      head.append(categoryBadge(part.category));
+      if (part.name) {
+        const nm = document.createElement('span');
+        nm.className = 'part-name';
+        nm.textContent = part.name;
+        head.append(nm);
+      }
+      block.append(head, buildRsvpBox(ev, part, past));
+      body.append(block);
     });
-    rsvpBox.append(btns);
+  } else {
+    body.append(buildRsvpBox(ev, null, past));
   }
-
-  const summary = document.createElement('div');
-  summary.className = 'rsvp-summary';
-  const line = (label, names, count) => {
-    const p = document.createElement('p');
-    p.className = 'rsvp-line';
-    const b = document.createElement('b');
-    b.textContent = `${label} ${names ? names.length : count}`;
-    p.append(b);
-    if (names && names.length) p.append(document.createTextNode(` · ${names.join(', ')}`));
-    summary.append(p);
-  };
-  line('✅ 참석', ev.going);
-  line('🤔 미정', ev.maybe);
-  line('❌ 불참', null, ev.notGoing);
-  rsvpBox.append(summary);
-  body.append(rsvpBox);
 
   const footer = document.createElement('div');
   footer.className = 'modal-footer';
@@ -914,7 +952,15 @@ function openEventModal(prefillDate) {
   const date = prefillDate || ymd(new Date());
   const catOptions = EVENT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
   form.innerHTML = `
-    <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
+    <label class="checkbox-field"><input name="federation" type="checkbox" /> <span>🔗 연방모드 (한 일정에 여러 카테고리)</span></label>
+    <div class="single-cat">
+      <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
+    </div>
+    <div class="fed-parts hidden">
+      <div class="field"><span>카테고리 슬롯 (각각 참석을 따로 받아요)</span></div>
+      <div class="parts-list"></div>
+      <button type="button" class="secondary-btn add-part">+ 슬롯 추가</button>
+    </div>
     <label class="field"><span>제목</span><input name="title" type="text" maxlength="100" placeholder="일정 제목" required /></label>
     <label class="checkbox-field"><input name="allDay" type="checkbox" /> <span>종일</span></label>
     <label class="field"><span>날짜</span><input name="date" type="date" value="${date}" required /></label>
@@ -929,6 +975,42 @@ function openEventModal(prefillDate) {
   form.append(submit);
   body.append(form);
 
+  const partsList = $('.parts-list', form);
+  const addPart = (cat = '방탈출') => {
+    const row = document.createElement('div');
+    row.className = 'part-row';
+    const sel = document.createElement('select');
+    sel.className = 'part-cat';
+    EVENT_CATEGORIES.forEach(c => {
+      const o = document.createElement('option');
+      o.value = c; o.textContent = c;
+      if (c === cat) o.selected = true;
+      sel.append(o);
+    });
+    const nameInput = document.createElement('input');
+    nameInput.className = 'part-name-input';
+    nameInput.type = 'text';
+    nameInput.placeholder = '이름(선택)';
+    nameInput.maxLength = 40;
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'danger-light-btn part-rm';
+    rm.textContent = '×';
+    rm.addEventListener('click', () => row.remove());
+    row.append(sel, nameInput, rm);
+    partsList.append(row);
+  };
+
+  const fed = form.elements.federation;
+  const syncFed = () => {
+    const on = fed.checked;
+    $('.single-cat', form).classList.toggle('hidden', on);
+    $('.fed-parts', form).classList.toggle('hidden', !on);
+    if (on && !partsList.children.length) { addPart('방탈출'); addPart('방탈출'); }
+  };
+  fed.addEventListener('change', syncFed);
+  $('.add-part', form).addEventListener('click', () => addPart());
+
   const allDay = form.elements.allDay;
   const timeField = $('.time-field', form);
   const syncTime = () => timeField.classList.toggle('hidden', allDay.checked);
@@ -941,17 +1023,25 @@ function openEventModal(prefillDate) {
     const d = form.elements.date.value;
     if (!title || !d) return;
     const start = allDay.checked ? d : `${d}T${form.elements.time.value || '00:00'}`;
+    const common = {
+      title, start, allDay: allDay.checked,
+      location: form.elements.location.value.trim(),
+      description: form.elements.description.value.trim()
+    };
+    let payload;
+    if (fed.checked) {
+      const parts = [...partsList.querySelectorAll('.part-row')].map(r => ({
+        category: $('.part-cat', r).value,
+        name: $('.part-name-input', r).value.trim()
+      }));
+      if (!parts.length) { alert('연방모드는 슬롯을 1개 이상 추가해 주세요.'); return; }
+      payload = { ...common, federation: true, parts };
+    } else {
+      payload = { ...common, category: form.elements.category.value };
+    }
     try {
       submit.disabled = true;
-      const result = await api('event', {
-        method: 'POST',
-        body: JSON.stringify({
-          title, start, allDay: allDay.checked,
-          category: form.elements.category.value,
-          location: form.elements.location.value.trim(),
-          description: form.elements.description.value.trim()
-        })
-      });
+      const result = await api('event', { method: 'POST', body: JSON.stringify(payload) });
       updateFromFeed(result.feed);
       close();
     } catch (error) {
