@@ -30,7 +30,9 @@ button { cursor: pointer; }
 .app-shell {
   width: min(980px, calc(100% - 28px));
   margin: 0 auto;
-  padding: 28px 0 56px;
+  padding:
+    calc(28px + env(safe-area-inset-top)) env(safe-area-inset-right)
+    calc(56px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
 }
 
 .hero {
@@ -300,7 +302,9 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding:
+    calc(20px + env(safe-area-inset-top)) 20px
+    calc(20px + env(safe-area-inset-bottom)) 20px;
 }
 
 .modal {
@@ -592,7 +596,9 @@ html[data-theme="dark"] .vote-btn.down.active { background: rgba(255,107,107,.18
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding:
+    calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+    calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
 }
 .auth-card {
   width: min(400px, 100%);
