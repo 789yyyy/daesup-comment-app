@@ -365,7 +365,7 @@ function renderMembers() {
   const ghosts = state.members.filter(u => (u.month || 0) === 0);
 
   const count = $('#memberCount');
-  if (count) count.textContent = `${active.length}명`;
+  if (count) count.textContent = `${state.members.length}명`;
   host.innerHTML = '';
   active.forEach(u => host.append(memberRow(u)));
 
