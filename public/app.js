@@ -392,20 +392,10 @@ function openMemberDetail(member) {
   });
   Object.keys(groups).sort().reverse().forEach(ym => {
     const [y, m] = ym.split('-');
-    const head = document.createElement('div');
-    head.className = 'month-head';
-    head.textContent = `${y}년 ${Number(m)}월 · ${groups[ym].length}회`;
-    body.append(head);
-    groups[ym].forEach(e => {
-      const row = document.createElement('div');
-      row.className = 'member-event';
-      row.append(categoryBadge(e.category));
-      const t = document.createElement('span');
-      t.className = 'member-event-title';
-      t.textContent = `${eventWhenLabel(e)} · ${e.title}`;
-      row.append(t);
-      body.append(row);
-    });
+    const row = document.createElement('div');
+    row.className = 'month-row';
+    row.textContent = `${y}년 ${Number(m)}월 · ${groups[ym].length}회`;
+    body.append(row);
   });
 }
 

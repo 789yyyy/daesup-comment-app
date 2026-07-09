@@ -961,3 +961,11 @@ html[data-theme="dark"] .role-badge { background: rgba(127,180,255,.16); color: 
   border-top: 1px solid var(--line);
 }
 .member-event-title { font-weight: 700; font-size: 14px; }
+
+.month-row {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-weight: 800;
+  color: var(--text);
+}
