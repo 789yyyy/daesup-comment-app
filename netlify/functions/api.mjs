@@ -258,15 +258,19 @@ function feedData(data, user) {
       };
     });
 
+  const staffOrAdmin = admin || user?.role === 'staff';
   const result = {
     settings: data.settings,
     me: publicUser(user),
     posts, comments, events
   };
-  if (admin) {
+  // 대기 목록: 관리자·운영자 / 전체 사용자(등급관리): 관리자만
+  if (staffOrAdmin) {
     result.pendingUsers = data.users
       .filter(u => u.status === 'pending')
       .map(u => ({ id: u.id, createdAt: u.createdAt }));
+  }
+  if (admin) {
     result.allUsers = data.users
       .map(u => ({ id: u.id, role: u.role, status: u.status, createdAt: u.createdAt }));
   }
@@ -358,7 +362,7 @@ export default async (req) => {
       const content = cleanText(body.content, 5000);
       if (!content) return json({ error: '내용을 입력해 주세요.' }, 400);
       const category = POST_CATEGORIES.includes(body.category) ? body.category : '자유게시판';
-      if (category === '공지사항' && !isAdmin) return json({ error: '공지사항은 관리자만 작성할 수 있어요.' }, 403);
+      if (category === '공지사항' && !canModerate) return json({ error: '공지사항은 관리자·운영자만 작성할 수 있어요.' }, 403);
       data.posts.unshift({
         id: makeId('post'), authorId: me.id, title, content, category,
         createdAt: nowISO(), status: '게시'
@@ -449,7 +453,7 @@ export default async (req) => {
 
     // ---------- 관리자 전용 ----------
     if (req.method === 'POST' && action === 'approve-user') {
-      if (!isAdmin) return json({ error: '관리자만 할 수 있어요.' }, 403);
+      if (!canModerate) return json({ error: '관리자·운영자만 할 수 있어요.' }, 403);
       const user = data.users.find(u => u.id === oneLine(body.userId, 40));
       if (!user) return json({ error: '사용자를 찾을 수 없어요.' }, 404);
       user.status = 'approved';
@@ -458,9 +462,11 @@ export default async (req) => {
     }
 
     if (req.method === 'POST' && action === 'reject-user') {
-      if (!isAdmin) return json({ error: '관리자만 할 수 있어요.' }, 403);
+      if (!canModerate) return json({ error: '관리자·운영자만 할 수 있어요.' }, 403);
       const targetId = oneLine(body.userId, 40);
       if (targetId === me.id) return json({ error: '자신은 거절할 수 없어요.' }, 400);
+      const target = data.users.find(u => u.id === targetId);
+      if (target && target.status !== 'pending') return json({ error: '가입 대기 중인 사용자만 거절할 수 있어요.' }, 400);
       data.users = data.users.filter(u => u.id !== targetId);
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });

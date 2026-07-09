@@ -87,7 +87,7 @@ function enterApp(me) {
   $('#authScreen').classList.add('hidden');
   $('#appScreen').classList.remove('hidden');
   $('#meName').textContent = `${me.id} · ${roleLabel(me.role)}`;
-  $('#adminTabBtn').classList.toggle('hidden', me.role !== 'admin');
+  $('#adminTabBtn').classList.toggle('hidden', me.role !== 'admin' && me.role !== 'staff');
   loadFeed();
 }
 
@@ -337,6 +337,8 @@ function renderAdmin() {
   const pending = $('#pendingList');
   const users = $('#userList');
   if (!pending || !users) return;
+  // 전체 사용자(등급 변경·삭제)는 관리자만
+  $('#userMgmtPanel')?.classList.toggle('hidden', state.me?.role !== 'admin');
 
   pending.innerHTML = '';
   if (!state.pendingUsers.length) {
@@ -855,7 +857,8 @@ function openWriteModal() {
   const { body, close } = createModal('글쓰기');
   const form = document.createElement('form');
   form.className = 'modal-form';
-  const writable = state.me?.role === 'admin' ? POST_CATEGORIES : POST_CATEGORIES.filter(c => c !== '공지사항');
+  const canNotice = state.me?.role === 'admin' || state.me?.role === 'staff';
+  const writable = canNotice ? POST_CATEGORIES : POST_CATEGORIES.filter(c => c !== '공지사항');
   const catOptions = writable.map(c => `<option value="${c}"${c === '자유게시판' ? ' selected' : ''}>${c}</option>`).join('');
   form.innerHTML = `
     <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
