@@ -336,33 +336,48 @@ function renderPosts() {
 }
 
 // ===== 렌더링: 멤버 (모두 볼 수 있음) =====
+function memberRow(u) {
+  const row = document.createElement('div');
+  row.className = 'user-row clickable';
+  const name = document.createElement('span');
+  name.className = 'user-name';
+  name.textContent = u.id + (u.id === state.me?.id ? ' (나)' : '');
+
+  const right = document.createElement('div');
+  right.className = 'member-right';
+  const stat = document.createElement('span');
+  stat.className = 'member-stat';
+  stat.textContent = `이번달 ${u.month || 0} · 총 ${u.total || 0}`;
+  stat.title = '일정 참석(✅) 횟수 · 이번 달 / 전체';
+  const badge = document.createElement('span');
+  badge.className = 'role-badge';
+  badge.textContent = roleLabel(u.role);
+  right.append(stat, badge);
+  row.append(name, right);
+  row.addEventListener('click', () => openMemberDetail(u));
+  return row;
+}
+
 function renderMembers() {
   const host = $('#memberList');
   if (!host) return;
-  const count = $('#memberCount');
-  if (count) count.textContent = `${state.members.length}명`;
-  host.innerHTML = '';
-  for (const u of state.members) {
-    const row = document.createElement('div');
-    row.className = 'user-row clickable';
-    const name = document.createElement('span');
-    name.className = 'user-name';
-    name.textContent = u.id + (u.id === state.me?.id ? ' (나)' : '');
+  const active = state.members.filter(u => (u.month || 0) > 0);
+  const ghosts = state.members.filter(u => (u.month || 0) === 0);
 
-    const right = document.createElement('div');
-    right.className = 'member-right';
-    const stat = document.createElement('span');
-    stat.className = 'member-stat';
-    stat.textContent = `이번달 ${u.month || 0} · 총 ${u.total || 0}`;
-    stat.title = '일정 참석(✅) 횟수 · 이번 달 / 전체';
-    const badge = document.createElement('span');
-    badge.className = 'role-badge';
-    badge.textContent = roleLabel(u.role);
-    right.append(stat, badge);
-    row.append(name, right);
-    row.addEventListener('click', () => openMemberDetail(u));
-    host.append(row);
+  const count = $('#memberCount');
+  if (count) count.textContent = `${active.length}명`;
+  host.innerHTML = '';
+  active.forEach(u => host.append(memberRow(u)));
+
+  const ghostHost = $('#ghostList');
+  const ghostPanel = $('#ghostPanel');
+  const ghostCount = $('#ghostCount');
+  if (ghostHost) {
+    ghostHost.innerHTML = '';
+    ghosts.forEach(u => ghostHost.append(memberRow(u)));
   }
+  if (ghostCount) ghostCount.textContent = `${ghosts.length}명`;
+  if (ghostPanel) ghostPanel.classList.toggle('hidden', ghosts.length === 0);
 }
 
 const COUNTED_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']);
