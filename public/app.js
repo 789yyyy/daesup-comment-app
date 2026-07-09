@@ -827,55 +827,69 @@ function renderEventList() {
   }
 }
 
-async function rsvp(eventId, status, partId) {
+async function doRsvp(eventId, status, partId) {
   try {
     const result = await api('rsvp', { method: 'POST', body: JSON.stringify({ eventId, status, partId }) });
-    updateFromFeed(result.feed);
-    const fresh = state.events.find(e => e.id === eventId);
-    document.querySelector('.modal-overlay')?.remove();
-    if (fresh) openEventDetail(fresh);
+    updateFromFeed(result.feed); // 상태·배경 목록만 갱신 (모달은 그대로)
+    return true;
   } catch (error) {
     alert(error.message);
+    return false;
   }
 }
 
+// 모달을 다시 만들지 않고, 이 참석 박스만 제자리에서 갱신
 function buildRsvpBox(ev, part, past) {
-  const target = part || ev; // going/maybe/notGoing/myRsvp 보유
   const box = document.createElement('div');
   box.className = 'rsvp-box';
-  if (past) {
-    const note = document.createElement('p');
-    note.className = 'help';
-    note.textContent = '지난 일정이라 참석 변경은 할 수 없어요.';
-    box.append(note);
-  } else {
-    const btns = document.createElement('div');
-    btns.className = 'rsvp-btns';
-    [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'rsvp-btn' + (target.myRsvp === st ? ` active ${st}` : '');
-      b.textContent = label;
-      b.addEventListener('click', () => rsvp(ev.id, st, part ? part.id : undefined));
-      btns.append(b);
-    });
-    box.append(btns);
-  }
-  const summary = document.createElement('div');
-  summary.className = 'rsvp-summary';
-  const line = (label, names, count) => {
-    const p = document.createElement('p');
-    p.className = 'rsvp-line';
-    const b = document.createElement('b');
-    b.textContent = `${label} ${names ? names.length : count}`;
-    p.append(b);
-    if (names && names.length) p.append(document.createTextNode(` · ${names.join(', ')}`));
-    summary.append(p);
+
+  const render = () => {
+    const freshEv = state.events.find(e => e.id === ev.id) || ev;
+    const target = part ? ((freshEv.parts || []).find(p => p.id === part.id) || part) : freshEv;
+    box.innerHTML = '';
+
+    if (past) {
+      const note = document.createElement('p');
+      note.className = 'help';
+      note.textContent = '지난 일정이라 참석 변경은 할 수 없어요.';
+      box.append(note);
+    } else {
+      const btns = document.createElement('div');
+      btns.className = 'rsvp-btns';
+      [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rsvp-btn' + (target.myRsvp === st ? ` active ${st}` : '');
+        b.textContent = label;
+        b.addEventListener('click', async () => {
+          [...btns.children].forEach(c => { c.disabled = true; });
+          const ok = await doRsvp(ev.id, st, part ? part.id : undefined);
+          if (ok) render();
+          else [...btns.children].forEach(c => { c.disabled = false; });
+        });
+        btns.append(b);
+      });
+      box.append(btns);
+    }
+
+    const summary = document.createElement('div');
+    summary.className = 'rsvp-summary';
+    const line = (label, names, count) => {
+      const p = document.createElement('p');
+      p.className = 'rsvp-line';
+      const b = document.createElement('b');
+      b.textContent = `${label} ${names ? names.length : count}`;
+      p.append(b);
+      if (names && names.length) p.append(document.createTextNode(` · ${names.join(', ')}`));
+      summary.append(p);
+    };
+    line('✅ 참석', target.going);
+    line('🤔 미정', target.maybe);
+    line('❌ 불참', null, target.notGoing);
+    box.append(summary);
   };
-  line('✅ 참석', target.going);
-  line('🤔 미정', target.maybe);
-  line('❌ 불참', null, target.notGoing);
-  box.append(summary);
+
+  render();
   return box;
 }
 
