@@ -906,7 +906,15 @@ html[data-theme="dark"] .filter-chip.active { background: var(--primary); }
   background: #fff;
   color: var(--text);
 }
-html[data-theme="dark"] .date-pick input[type="date"] { background: #0f1a2b; color: var(--text); border-color: var(--line); }
+html[data-theme="dark"] .date-pick input[type="date"] {
+  background: #0f1a2b;
+  color: var(--text);
+  border-color: var(--line);
+  color-scheme: dark;
+}
+html[data-theme="dark"] .date-pick input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(1.6);
+}
 
 /* 사용자 등급 관리 */
 .role-select {
