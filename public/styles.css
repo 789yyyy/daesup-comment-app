@@ -850,3 +850,22 @@ html[data-theme="dark"] .rsvp-btn { background: #0f1a2b; color: var(--muted); bo
   font-size: 12px;
 }
 html[data-theme="dark"] .event-attendees { color: #9ecbff; }
+
+/* 일정 카테고리 배지 */
+.cat-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.event-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.event-title-row .event-title { font-weight: 800; font-size: 16px; }
+.detail-badge { margin-bottom: 10px; }

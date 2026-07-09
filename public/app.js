@@ -363,6 +363,24 @@ function eventWhenLabel(ev) {
   return `${m}/${d}(${dow}) ${time}`.trim();
 }
 
+const EVENT_CATEGORIES = ['방탈출', '크라임씬', '보드게임', '기타'];
+const CATEGORY_COLORS = {
+  '방탈출': '#2b7cff',
+  '크라임씬': '#b5485f',
+  '보드게임': '#22a06b',
+  '기타': '#6c8196'
+};
+function categoryColor(cat) {
+  return CATEGORY_COLORS[cat] || CATEGORY_COLORS['기타'];
+}
+function categoryBadge(cat) {
+  const span = document.createElement('span');
+  span.className = 'cat-badge';
+  span.textContent = cat || '기타';
+  span.style.background = categoryColor(cat);
+  return span;
+}
+
 function renderEvents() {
   const cal = state.eventView !== 'list';
   $('#calendarView').classList.toggle('hidden', !cal);
@@ -445,6 +463,7 @@ function renderCalendar() {
       const chip = document.createElement('div');
       chip.className = 'cal-event';
       chip.textContent = ev.title;
+      chip.style.background = categoryColor(ev.category);
       chip.addEventListener('click', e => { e.stopPropagation(); openEventDetail(ev); });
       cell.append(chip);
     });
@@ -480,13 +499,16 @@ function renderEventList() {
 
     const body = document.createElement('div');
     body.className = 'event-body';
-    const t = document.createElement('div');
+    const titleRow = document.createElement('div');
+    titleRow.className = 'event-title-row';
+    const t = document.createElement('span');
     t.className = 'event-title';
     t.textContent = ev.title;
+    titleRow.append(categoryBadge(ev.category), t);
     const meta = document.createElement('div');
     meta.className = 'event-meta';
     meta.textContent = [ev.location, `🙂 ${ev.author}`].filter(Boolean).join(' · ');
-    body.append(t, meta);
+    body.append(titleRow, meta);
     if (ev.going.length) {
       const att = document.createElement('div');
       att.className = 'event-attendees';
@@ -528,6 +550,10 @@ async function rsvp(eventId, status) {
 
 function openEventDetail(ev) {
   const { body, close } = createModal(ev.title || '일정');
+  const badgeRow = document.createElement('div');
+  badgeRow.className = 'detail-badge';
+  badgeRow.append(categoryBadge(ev.category));
+  body.append(badgeRow);
   const add = (label, val) => {
     if (!val) return;
     const p = document.createElement('p');
@@ -603,7 +629,9 @@ function openEventModal(prefillDate) {
   const form = document.createElement('form');
   form.className = 'modal-form';
   const date = prefillDate || ymd(new Date());
+  const catOptions = EVENT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
   form.innerHTML = `
+    <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
     <label class="field"><span>제목</span><input name="title" type="text" maxlength="100" placeholder="일정 제목" required /></label>
     <label class="checkbox-field"><input name="allDay" type="checkbox" /> <span>종일</span></label>
     <label class="field"><span>날짜</span><input name="date" type="date" value="${date}" required /></label>
@@ -636,6 +664,7 @@ function openEventModal(prefillDate) {
         method: 'POST',
         body: JSON.stringify({
           title, start, allDay: allDay.checked,
+          category: form.elements.category.value,
           location: form.elements.location.value.trim(),
           description: form.elements.description.value.trim()
         })

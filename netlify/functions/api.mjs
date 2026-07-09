@@ -5,6 +5,7 @@ const STORE_NAME = 'wavy-free-board';
 const DATA_KEY = 'data';
 const SESSION_TTL_DAYS = 7;
 const COOKIE_NAME = 'wavy_sid';
+const EVENT_CATEGORIES = ['방탈출', '크라임씬', '보드게임', '기타'];
 
 function sessionSecret() {
   return process.env.SESSION_SECRET || 'dev-insecure-secret-change-me';
@@ -241,6 +242,7 @@ function feedData(data, user) {
         authorId: e.authorId,
         author: nameOf(e.authorId),
         title: e.title || '',
+        category: e.category || '기타',
         start: e.start,
         end: e.end || '',
         allDay: Boolean(e.allDay),
@@ -380,8 +382,9 @@ export default async (req) => {
       if (!title) return json({ error: '일정 제목을 입력해 주세요.' }, 400);
       if (!start || Number.isNaN(new Date(start).getTime())) return json({ error: '시작 날짜/시간이 올바르지 않아요.' }, 400);
       const end = oneLine(body.end || '', 40);
+      const category = EVENT_CATEGORIES.includes(body.category) ? body.category : '기타';
       data.events.push({
-        id: makeId('event'), authorId: me.id, title, start,
+        id: makeId('event'), authorId: me.id, title, start, category,
         end: end && !Number.isNaN(new Date(end).getTime()) ? end : '',
         allDay: Boolean(body.allDay),
         location: oneLine(body.location || '', 100),
