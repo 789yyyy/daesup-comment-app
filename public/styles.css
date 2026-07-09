@@ -869,3 +869,23 @@ html[data-theme="dark"] .event-attendees { color: #9ecbff; }
 }
 .event-title-row .event-title { font-weight: 800; font-size: 16px; }
 .detail-badge { margin-bottom: 10px; }
+
+/* 카테고리 필터 칩 */
+.filter-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.filter-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 13px;
+  transition: all .15s ease;
+}
+.filter-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+html[data-theme="dark"] .filter-chip { background: rgba(255,255,255,.04); }
+html[data-theme="dark"] .filter-chip.active { background: var(--primary); }

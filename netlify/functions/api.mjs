@@ -6,6 +6,7 @@ const DATA_KEY = 'data';
 const SESSION_TTL_DAYS = 7;
 const COOKIE_NAME = 'wavy_sid';
 const EVENT_CATEGORIES = ['방탈출', '크라임씬', '보드게임', '기타'];
+const POST_CATEGORIES = ['공지사항', '자유게시판'];
 
 function sessionSecret() {
   return process.env.SESSION_SECRET || 'dev-insecure-secret-change-me';
@@ -208,6 +209,7 @@ function feedData(data, user) {
         authorId: p.authorId,
         author: nameOf(p.authorId),
         title: p.title || '',
+        category: p.category || '자유게시판',
         content: p.content || '',
         createdAt: p.createdAt,
         mine: p.authorId === uid,
@@ -353,8 +355,9 @@ export default async (req) => {
       const title = oneLine(body.title || '', 100);
       const content = cleanText(body.content, 5000);
       if (!content) return json({ error: '내용을 입력해 주세요.' }, 400);
+      const category = POST_CATEGORIES.includes(body.category) ? body.category : '자유게시판';
       data.posts.unshift({
-        id: makeId('post'), authorId: me.id, title, content,
+        id: makeId('post'), authorId: me.id, title, content, category,
         createdAt: nowISO(), status: '게시'
       });
       await saveData(data);

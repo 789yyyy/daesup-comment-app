@@ -22,8 +22,45 @@ const state = {
   allUsers: [],
   expandedPosts: new Set(),
   eventView: 'calendar',
-  calMonth: new Date()
+  calMonth: new Date(),
+  boardFilter: 'all',
+  eventFilter: 'all'
 };
+
+const POST_CATEGORIES = ['공지사항', '자유게시판'];
+const POST_CATEGORY_COLORS = { '공지사항': '#d94141', '자유게시판': '#2b7cff' };
+function postCategoryColor(cat) {
+  return POST_CATEGORY_COLORS[cat] || POST_CATEGORY_COLORS['자유게시판'];
+}
+function makeBadge(text, color) {
+  const span = document.createElement('span');
+  span.className = 'cat-badge';
+  span.textContent = text;
+  span.style.background = color;
+  return span;
+}
+function renderFilterChips(container, cats, current, onSelect) {
+  if (!container) return;
+  container.innerHTML = '';
+  ['all', ...cats].forEach(c => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'filter-chip' + (current === c ? ' active' : '');
+    chip.textContent = c === 'all' ? '전체' : c;
+    chip.addEventListener('click', () => onSelect(c));
+    container.append(chip);
+  });
+}
+function renderBoardFilter() {
+  renderFilterChips($('#boardFilter'), POST_CATEGORIES, state.boardFilter, c => {
+    state.boardFilter = c; renderBoardFilter(); renderPosts();
+  });
+}
+function renderEventFilter() {
+  renderFilterChips($('#eventFilter'), EVENT_CATEGORIES, state.eventFilter, c => {
+    state.eventFilter = c; renderEventFilter(); renderEvents();
+  });
+}
 
 function formatDate(value) {
   if (!value) return '';
@@ -109,7 +146,9 @@ function updateFromFeed(feed) {
   state.pendingUsers = feed.pendingUsers || [];
   state.allUsers = feed.allUsers || [];
   applySettings();
+  renderBoardFilter();
   renderPosts();
+  renderEventFilter();
   renderEvents();
   renderAdmin();
 }
@@ -217,17 +256,24 @@ function renderPosts() {
   const template = $('#postTemplate');
   list.innerHTML = '';
 
-  if (!state.posts.length) {
-    showStatus('아직 글이 없어요. 첫 글을 남겨보세요!');
+  const filtered = (state.boardFilter === 'all'
+    ? state.posts
+    : state.posts.filter(p => p.category === state.boardFilter))
+    // 공지사항을 항상 위로 (같은 분류 안에서는 서버 정렬=최신순 유지)
+    .slice().sort((a, b) => (a.category === '공지사항' ? 0 : 1) - (b.category === '공지사항' ? 0 : 1));
+
+  if (!filtered.length) {
+    showStatus(state.posts.length ? '이 분류에는 글이 없어요.' : '아직 글이 없어요. 첫 글을 남겨보세요!');
     return;
   }
   $('#status').classList.add('hidden');
 
-  for (const post of state.posts) {
+  for (const post of filtered) {
     const node = template.content.cloneNode(true);
     const card = $('.post-card', node);
     card.dataset.postId = post.id;
     $('.post-author', node).textContent = post.author;
+    $('.post-left-meta', node).prepend(makeBadge(post.category, postCategoryColor(post.category)));
     $('.date', node).textContent = formatDate(post.createdAt);
 
     const titleEl = $('.post-title', node);
@@ -435,7 +481,7 @@ function renderCalendar() {
   host.append(wd);
 
   const byDate = {};
-  state.events.forEach(ev => {
+  filteredEvents().forEach(ev => {
     const k = eventDateKey(ev.start);
     if (k) (byDate[k] = byDate[k] || []).push(ev);
   });
@@ -479,14 +525,21 @@ function renderCalendar() {
   host.append(grid);
 }
 
+function filteredEvents() {
+  return state.eventFilter === 'all'
+    ? state.events
+    : state.events.filter(e => e.category === state.eventFilter);
+}
+
 function renderEventList() {
   const host = $('#listView');
   host.innerHTML = '';
-  if (!state.events.length) {
-    host.innerHTML = '<div class="panel"><p class="help">등록된 일정이 없어요. 「일정 추가」를 눌러보세요.</p></div>';
+  const evs = filteredEvents();
+  if (!evs.length) {
+    host.innerHTML = `<div class="panel"><p class="help">${state.events.length ? '이 분류에는 일정이 없어요.' : '등록된 일정이 없어요. 「일정 추가」를 눌러보세요.'}</p></div>`;
     return;
   }
-  const sorted = [...state.events].sort((a, b) => timeValue(a.start) - timeValue(b.start));
+  const sorted = [...evs].sort((a, b) => timeValue(a.start) - timeValue(b.start));
   const todayKey = ymd(new Date());
   for (const ev of sorted) {
     const card = document.createElement('div');
@@ -711,7 +764,9 @@ function openWriteModal() {
   const { body, close } = createModal('글쓰기');
   const form = document.createElement('form');
   form.className = 'modal-form';
+  const catOptions = POST_CATEGORIES.map(c => `<option value="${c}"${c === '자유게시판' ? ' selected' : ''}>${c}</option>`).join('');
   form.innerHTML = `
+    <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
     <label class="field"><span>제목 (선택)</span><input name="title" type="text" maxlength="100" placeholder="제목" /></label>
     <label class="field"><span>내용</span><textarea name="content" rows="6" maxlength="5000" placeholder="자유롭게 적어주세요" required></textarea></label>
   `;
@@ -727,10 +782,11 @@ function openWriteModal() {
     event.preventDefault();
     const content = String(form.elements.content.value || '').trim();
     const title = String(form.elements.title.value || '').trim();
+    const category = form.elements.category.value;
     if (!content) return;
     try {
       submit.disabled = true;
-      const result = await api('post', { method: 'POST', body: JSON.stringify({ title, content }) });
+      const result = await api('post', { method: 'POST', body: JSON.stringify({ title, content, category }) });
       updateFromFeed(result.feed);
       close();
     } catch (error) {
