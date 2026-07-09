@@ -344,7 +344,7 @@ function renderMembers() {
   host.innerHTML = '';
   for (const u of state.members) {
     const row = document.createElement('div');
-    row.className = 'user-row';
+    row.className = 'user-row clickable';
     const name = document.createElement('span');
     name.className = 'user-name';
     name.textContent = u.id + (u.id === state.me?.id ? ' (나)' : '');
@@ -360,8 +360,53 @@ function renderMembers() {
     badge.textContent = roleLabel(u.role);
     right.append(stat, badge);
     row.append(name, right);
+    row.addEventListener('click', () => openMemberDetail(u));
     host.append(row);
   }
+}
+
+const COUNTED_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']);
+function openMemberDetail(member) {
+  const { body } = createModal(`${member.id} · ${roleLabel(member.role)}`);
+  const attended = state.events
+    .filter(e => (e.going || []).includes(member.id) && COUNTED_CATEGORIES.has(e.category))
+    .sort((a, b) => timeValue(b.start) - timeValue(a.start));
+
+  const sum = document.createElement('p');
+  sum.className = 'help';
+  sum.textContent = `참여 내역 (방탈출·크라임씬·보드게임) · 총 ${attended.length}회`;
+  body.append(sum);
+
+  if (!attended.length) {
+    const p = document.createElement('p');
+    p.className = 'help';
+    p.textContent = '아직 참여한 일정이 없어요.';
+    body.append(p);
+    return;
+  }
+
+  const groups = {};
+  attended.forEach(e => {
+    const ym = String(e.start).slice(0, 7);
+    (groups[ym] = groups[ym] || []).push(e);
+  });
+  Object.keys(groups).sort().reverse().forEach(ym => {
+    const [y, m] = ym.split('-');
+    const head = document.createElement('div');
+    head.className = 'month-head';
+    head.textContent = `${y}년 ${Number(m)}월 · ${groups[ym].length}회`;
+    body.append(head);
+    groups[ym].forEach(e => {
+      const row = document.createElement('div');
+      row.className = 'member-event';
+      row.append(categoryBadge(e.category));
+      const t = document.createElement('span');
+      t.className = 'member-event-title';
+      t.textContent = `${eventWhenLabel(e)} · ${e.title}`;
+      row.append(t);
+      body.append(row);
+    });
+  });
 }
 
 // ===== 렌더링: 관리자 =====
