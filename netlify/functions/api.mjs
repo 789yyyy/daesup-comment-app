@@ -259,10 +259,16 @@ function feedData(data, user) {
     });
 
   const staffOrAdmin = admin || user?.role === 'staff';
+  const roleOrder = { admin: 0, staff: 1 };
   const result = {
     settings: data.settings,
     me: publicUser(user),
-    posts, comments, events
+    posts, comments, events,
+    // 모든 회원이 보는 멤버 목록(승인된 사용자, 등급만)
+    members: data.users
+      .filter(u => u.status === 'approved')
+      .sort((a, b) => (roleOrder[a.role] ?? 2) - (roleOrder[b.role] ?? 2) || a.id.localeCompare(b.id))
+      .map(u => ({ id: u.id, role: u.role }))
   };
   // 대기 목록: 관리자·운영자 / 전체 사용자(등급관리): 관리자만
   if (staffOrAdmin) {

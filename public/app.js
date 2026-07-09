@@ -20,6 +20,7 @@ const state = {
   settings: {},
   pendingUsers: [],
   allUsers: [],
+  members: [],
   expandedPosts: new Set(),
   eventView: 'calendar',
   calMonth: new Date(),
@@ -147,11 +148,13 @@ function updateFromFeed(feed) {
   state.settings = feed.settings || {};
   state.pendingUsers = feed.pendingUsers || [];
   state.allUsers = feed.allUsers || [];
+  state.members = feed.members || [];
   applySettings();
   renderBoardFilter();
   renderPosts();
   renderEventFilter();
   renderEvents();
+  renderMembers();
   renderAdmin();
 }
 
@@ -329,6 +332,27 @@ function renderPosts() {
     }
 
     list.append(card);
+  }
+}
+
+// ===== 렌더링: 멤버 (모두 볼 수 있음) =====
+function renderMembers() {
+  const host = $('#memberList');
+  if (!host) return;
+  const count = $('#memberCount');
+  if (count) count.textContent = `${state.members.length}명`;
+  host.innerHTML = '';
+  for (const u of state.members) {
+    const row = document.createElement('div');
+    row.className = 'user-row';
+    const name = document.createElement('span');
+    name.className = 'user-name';
+    name.textContent = u.id + (u.id === state.me?.id ? ' (나)' : '');
+    const badge = document.createElement('span');
+    badge.className = 'role-badge';
+    badge.textContent = roleLabel(u.role);
+    row.append(name, badge);
+    host.append(row);
   }
 }
 
@@ -897,6 +921,7 @@ function switchTab(tab) {
   $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   $('#tab-board').classList.toggle('hidden', tab !== 'board');
   $('#tab-events').classList.toggle('hidden', tab !== 'events');
+  $('#tab-members').classList.toggle('hidden', tab !== 'members');
   $('#tab-admin').classList.toggle('hidden', tab !== 'admin');
 }
 

@@ -938,3 +938,5 @@ html[data-theme="dark"] input[type="time"] {
 }
 html[data-theme="dark"] .role-select { background: #0f1a2b; color: var(--text); border-color: var(--line); }
 html[data-theme="dark"] .role-badge { background: rgba(127,180,255,.16); color: #9ecbff; }
+
+.member-count { font-size: 14px; font-weight: 700; color: var(--muted); }
