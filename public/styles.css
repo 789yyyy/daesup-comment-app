@@ -912,9 +912,6 @@ html[data-theme="dark"] .date-pick input[type="date"] {
   border-color: var(--line);
   color-scheme: dark;
 }
-html[data-theme="dark"] .date-pick input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) brightness(1.6);
-}
 
 /* 사용자 등급 관리 */
 .role-select {
