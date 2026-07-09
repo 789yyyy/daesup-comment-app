@@ -123,11 +123,8 @@ async function loadFeed() {
 }
 
 function applySettings() {
-  const s = state.settings || {};
-  $('#appTitle').textContent = s.appTitle || 'WAVY';
-  $('#appSubtitle').textContent = s.appSubtitle || '';
-  $('#notice').textContent = s.notice || '';
-  document.title = s.appTitle || 'WAVY';
+  // 제목/소제목/공지는 index.html에 적은 정적 문구를 그대로 사용합니다.
+  document.title = 'WAVY';
 }
 
 function showStatus(message, isError = false) {
