@@ -889,3 +889,21 @@ html[data-theme="dark"] .event-attendees { color: #9ecbff; }
 .filter-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 html[data-theme="dark"] .filter-chip { background: rgba(255,255,255,.04); }
 html[data-theme="dark"] .filter-chip.active { background: var(--primary); }
+
+/* 일정 목록 날짜 필터 바 */
+.date-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.date-pick { display: flex; align-items: center; gap: 8px; }
+.date-pick input[type="date"] {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: #fff;
+  color: var(--text);
+}
+html[data-theme="dark"] .date-pick input[type="date"] { background: #0f1a2b; color: var(--text); border-color: var(--line); }
