@@ -485,9 +485,14 @@ function renderEventList() {
     t.textContent = ev.title;
     const meta = document.createElement('div');
     meta.className = 'event-meta';
-    meta.textContent = [ev.location, `🙂 ${ev.author}`, ev.going.length ? `✅ ${ev.going.length}` : '']
-      .filter(Boolean).join(' · ');
+    meta.textContent = [ev.location, `🙂 ${ev.author}`].filter(Boolean).join(' · ');
     body.append(t, meta);
+    if (ev.going.length) {
+      const att = document.createElement('div');
+      att.className = 'event-attendees';
+      att.textContent = `✅ 참석 ${ev.going.length}: ${ev.going.join(', ')}`;
+      body.append(att);
+    }
     if (ev.description) {
       const desc = document.createElement('p');
       desc.className = 'event-desc';
@@ -574,15 +579,23 @@ function openEventDetail(ev) {
   rsvpBox.append(summary);
   body.append(rsvpBox);
 
+  const footer = document.createElement('div');
+  footer.className = 'modal-footer';
   if (canModerate(ev)) {
     const del = document.createElement('button');
-    del.className = 'danger-light-btn';
+    del.className = 'danger-text del-small';
     del.type = 'button';
-    del.textContent = '일정 삭제';
-    del.style.marginTop = '14px';
+    del.textContent = '삭제';
     del.addEventListener('click', async () => { await deleteItem('event', ev.id); close(); });
-    body.append(del);
+    footer.append(del);
   }
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'secondary-btn close-btn';
+  closeBtn.type = 'button';
+  closeBtn.textContent = '닫기';
+  closeBtn.addEventListener('click', close);
+  footer.append(closeBtn);
+  body.append(footer);
 }
 
 function openEventModal(prefillDate) {

@@ -828,3 +828,25 @@ html[data-theme="dark"] .event-desc { color: #c7d5e2; }
 .rsvp-line b { color: var(--text); }
 
 html[data-theme="dark"] .rsvp-btn { background: #0f1a2b; color: var(--muted); border-color: var(--line); }
+
+/* 일정 목록 참석자 · 상세 하단 버튼 */
+.event-attendees {
+  margin-top: 6px;
+  color: var(--primary-dark);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.modal-footer .close-btn { flex: 1; }
+.modal-footer .del-small {
+  margin-top: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+html[data-theme="dark"] .event-attendees { color: #9ecbff; }
