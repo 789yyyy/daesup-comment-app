@@ -260,15 +260,30 @@ function feedData(data, user) {
 
   const staffOrAdmin = admin || user?.role === 'staff';
   const roleOrder = { admin: 0, staff: 1 };
+  // 참여 = 일정에 참석(RSVP 'yes')한 횟수. 이번 달(KST 기준)/전체
+  const kstNow = new Date(Date.now() + 9 * 3600000);
+  const curYm = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
+  const visibleEvents = data.events.filter(e => e.status !== '숨김');
+  const participation = userId => {
+    let total = 0;
+    let month = 0;
+    for (const e of visibleEvents) {
+      if ((e.attendance || {})[userId] === 'yes') {
+        total += 1;
+        if (String(e.start).slice(0, 7) === curYm) month += 1;
+      }
+    }
+    return { month, total };
+  };
   const result = {
     settings: data.settings,
     me: publicUser(user),
     posts, comments, events,
-    // 모든 회원이 보는 멤버 목록(승인된 사용자, 등급만)
+    // 모든 회원이 보는 멤버 목록(승인된 사용자, 등급·참여횟수)
     members: data.users
       .filter(u => u.status === 'approved')
       .sort((a, b) => (roleOrder[a.role] ?? 2) - (roleOrder[b.role] ?? 2) || a.id.localeCompare(b.id))
-      .map(u => ({ id: u.id, role: u.role }))
+      .map(u => ({ id: u.id, role: u.role, ...participation(u.id) }))
   };
   // 대기 목록: 관리자·운영자 / 전체 사용자(등급관리): 관리자만
   if (staffOrAdmin) {

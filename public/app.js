@@ -348,10 +348,18 @@ function renderMembers() {
     const name = document.createElement('span');
     name.className = 'user-name';
     name.textContent = u.id + (u.id === state.me?.id ? ' (나)' : '');
+
+    const right = document.createElement('div');
+    right.className = 'member-right';
+    const stat = document.createElement('span');
+    stat.className = 'member-stat';
+    stat.textContent = `이번달 ${u.month || 0} · 총 ${u.total || 0}`;
+    stat.title = '일정 참석(✅) 횟수 · 이번 달 / 전체';
     const badge = document.createElement('span');
     badge.className = 'role-badge';
     badge.textContent = roleLabel(u.role);
-    row.append(name, badge);
+    right.append(stat, badge);
+    row.append(name, right);
     host.append(row);
   }
 }

@@ -940,3 +940,6 @@ html[data-theme="dark"] .role-select { background: #0f1a2b; color: var(--text); 
 html[data-theme="dark"] .role-badge { background: rgba(127,180,255,.16); color: #9ecbff; }
 
 .member-count { font-size: 14px; font-weight: 700; color: var(--muted); }
+
+.member-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.member-stat { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
