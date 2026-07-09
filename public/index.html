@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>대나무숲</title>
   <meta name="theme-color" content="#2b7cff" />
+  <meta name="description" content="익명으로 남긴 속마음 · 건의 · 칭찬을 나누는 대나무숲" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <!-- iOS 홈 화면 앱 설정 -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="대숲" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -15,6 +22,7 @@
       <div class="hero-top">
         <div class="logo-badge">대숲</div>
         <div class="hero-actions">
+          <button id="installBtn" class="primary-btn hidden" type="button">📲 앱 설치</button>
           <button id="themeToggle" class="ghost-btn" type="button" aria-label="다크모드 전환">🌙</button>
           <button id="adminToggle" class="ghost-btn" type="button">관리자</button>
         </div>

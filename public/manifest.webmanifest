@@ -1,11 +1,20 @@
 {
-  "name": "대나무숲 댓글앱",
+  "name": "대나무숲 익명 게시판",
   "short_name": "대숲",
+  "description": "익명으로 남긴 속마음 · 건의 · 칭찬을 나누는 대나무숲",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f6fbff",
   "theme_color": "#2b7cff",
+  "lang": "ko",
+  "dir": "ltr",
+  "categories": ["social", "lifestyle"],
   "icons": [
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

@@ -715,6 +715,8 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = $('#themeToggle');
   if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0f172a' : '#2b7cff');
 }
 
 function initTheme() {
@@ -723,11 +725,48 @@ function initTheme() {
   applyTheme(saved || (prefersDark ? 'dark' : 'light'));
 }
 
+// ===== 앱 설치(PWA) =====
+let deferredInstallPrompt = null;
+const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = () =>
+  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  $('#installBtn')?.classList.remove('hidden');
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  $('#installBtn')?.classList.add('hidden');
+});
+
+function setupInstall() {
+  const btn = $('#installBtn');
+  if (!btn) return;
+  // 이미 앱으로 설치돼 실행 중이면 버튼 숨김. iOS는 설치 이벤트가 없어 안내 버튼을 노출.
+  if (isStandalone()) return;
+  if (isIos()) btn.classList.remove('hidden');
+  btn.addEventListener('click', async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      btn.classList.add('hidden');
+    } else if (isIos()) {
+      alert('아이폰: 하단 공유 버튼(⬆️)을 누른 뒤 "홈 화면에 추가"를 선택하면 앱처럼 설치돼요.');
+    } else {
+      alert('브라우저 메뉴에서 "앱 설치" 또는 "홈 화면에 추가"를 선택하면 돼요.');
+    }
+  });
+}
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(console.warn));
 }
 
 initTheme();
 bindEvents();
+setupInstall();
 updateAdminGate();
 loadFeed();
