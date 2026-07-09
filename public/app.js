@@ -385,6 +385,22 @@ function openMemberDetail(member) {
     return;
   }
 
+  // 카테고리별 횟수
+  const catRow = document.createElement('div');
+  catRow.className = 'cat-counts';
+  ['방탈출', '크라임씬', '보드게임'].forEach(c => {
+    const n = attended.filter(e => e.category === c).length;
+    const item = document.createElement('div');
+    item.className = 'cat-count-item';
+    item.append(categoryBadge(c));
+    const num = document.createElement('span');
+    num.className = 'cat-count-num';
+    num.textContent = `${n}회`;
+    item.append(num);
+    catRow.append(item);
+  });
+  body.append(catRow);
+
   const groups = {};
   attended.forEach(e => {
     const ym = String(e.start).slice(0, 7);

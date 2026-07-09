@@ -969,3 +969,8 @@ html[data-theme="dark"] .role-badge { background: rgba(127,180,255,.16); color: 
   font-weight: 800;
   color: var(--text);
 }
+
+/* 멤버 카테고리별 횟수 */
+.cat-counts { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
+.cat-count-item { display: inline-flex; align-items: center; gap: 6px; }
+.cat-count-num { font-weight: 800; color: var(--text); }
