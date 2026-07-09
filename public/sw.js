@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daesup-app-v7-pwa';
+const CACHE_NAME = 'wavy-app-v8';
 const ASSETS = [
   '/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png',
