@@ -171,7 +171,7 @@ function currentUser(req, data) {
 
 function publicUser(user) {
   if (!user) return null;
-  return { id: user.id, nickname: user.nickname, role: user.role, status: user.status };
+  return { id: user.id, role: user.role, status: user.status };
 }
 
 // ===== 투표 집계 =====
@@ -194,7 +194,8 @@ function timeValue(value) {
 function feedData(data, user) {
   const admin = user?.role === 'admin';
   const uid = user?.id || '';
-  const nickOf = id => (data.users.find(u => u.id === id)?.nickname) || '(탈퇴/삭제)';
+  // 아이디가 곧 이름이자 표시이름. 사용자가 삭제됐으면 표시만 대체.
+  const nameOf = id => (data.users.some(u => u.id === id) ? id : '(삭제된 사용자)');
 
   const posts = data.posts
     .filter(p => p.status !== '숨김')
@@ -204,7 +205,7 @@ function feedData(data, user) {
       return {
         id: p.id,
         authorId: p.authorId,
-        nickname: nickOf(p.authorId),
+        author: nameOf(p.authorId),
         title: p.title || '',
         content: p.content || '',
         createdAt: p.createdAt,
@@ -222,7 +223,7 @@ function feedData(data, user) {
         id: c.id,
         postId: c.postId,
         authorId: c.authorId,
-        nickname: nickOf(c.authorId),
+        author: nameOf(c.authorId),
         content: c.content || '',
         createdAt: c.createdAt,
         mine: c.authorId === uid,
@@ -232,18 +233,26 @@ function feedData(data, user) {
   const events = data.events
     .filter(e => e.status !== '숨김')
     .sort((a, b) => timeValue(a.start) - timeValue(b.start))
-    .map(e => ({
-      id: e.id,
-      authorId: e.authorId,
-      nickname: nickOf(e.authorId),
-      title: e.title || '',
-      start: e.start,
-      end: e.end || '',
-      allDay: Boolean(e.allDay),
-      location: e.location || '',
-      description: e.description || '',
-      mine: e.authorId === uid
-    }));
+    .map(e => {
+      const att = e.attendance || {};
+      const entries = Object.entries(att);
+      return {
+        id: e.id,
+        authorId: e.authorId,
+        author: nameOf(e.authorId),
+        title: e.title || '',
+        start: e.start,
+        end: e.end || '',
+        allDay: Boolean(e.allDay),
+        location: e.location || '',
+        description: e.description || '',
+        mine: e.authorId === uid,
+        going: entries.filter(([, s]) => s === 'yes').map(([id]) => nameOf(id)),
+        maybe: entries.filter(([, s]) => s === 'maybe').map(([id]) => nameOf(id)),
+        notGoing: entries.filter(([, s]) => s === 'no').length,
+        myRsvp: uid ? (att[uid] || null) : null
+      };
+    });
 
   const result = {
     settings: data.settings,
@@ -253,18 +262,19 @@ function feedData(data, user) {
   if (admin) {
     result.pendingUsers = data.users
       .filter(u => u.status === 'pending')
-      .map(u => ({ id: u.id, nickname: u.nickname, createdAt: u.createdAt }));
+      .map(u => ({ id: u.id, createdAt: u.createdAt }));
     result.allUsers = data.users
-      .map(u => ({ id: u.id, nickname: u.nickname, role: u.role, status: u.status, createdAt: u.createdAt }));
+      .map(u => ({ id: u.id, role: u.role, status: u.status, createdAt: u.createdAt }));
   }
   return result;
 }
 
 // ===== 검증 =====
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+// 아이디 = 이름(표시이름 겸용). 한글/영문/숫자/밑줄, 공백 없이 2~20자.
+const USERNAME_RE = /^[\p{L}\p{N}_]{2,20}$/u;
 
 function normalizeUsername(value) {
-  return String(value ?? '').trim().toLowerCase();
+  return String(value ?? '').trim();
 }
 
 export default async (req) => {
@@ -285,17 +295,14 @@ export default async (req) => {
       const body = await readBody(req);
       const username = normalizeUsername(body.username);
       const password = String(body.password || '');
-      const nickname = oneLine(body.nickname || '', 20);
-      if (!USERNAME_RE.test(username)) return json({ error: '아이디는 영문소문자·숫자·_ 3~20자여야 해요.' }, 400);
+      if (!USERNAME_RE.test(username)) return json({ error: '이름(아이디)은 공백 없이 2~20자여야 해요.' }, 400);
       if (password.length < 6) return json({ error: '비밀번호는 6자 이상이어야 해요.' }, 400);
-      if (!nickname) return json({ error: '닉네임을 입력해 주세요.' }, 400);
-      if (data.users.some(u => u.id === username)) return json({ error: '이미 쓰이는 아이디예요.' }, 409);
+      if (data.users.some(u => u.id === username)) return json({ error: '이미 쓰이는 이름이에요.' }, 409);
 
       const salt = randomBytes(16).toString('hex');
       const isFirst = data.users.length === 0;
       const user = {
         id: username,
-        nickname,
         salt,
         hash: hashPassword(password, salt),
         role: isFirst ? 'admin' : 'user',
@@ -379,8 +386,23 @@ export default async (req) => {
         allDay: Boolean(body.allDay),
         location: oneLine(body.location || '', 100),
         description: cleanText(body.description || '', 1000),
+        attendance: {},
         createdAt: nowISO(), status: '게시'
       });
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
+    // ----- 참석 여부(RSVP) -----
+    if (req.method === 'POST' && action === 'rsvp') {
+      const id = oneLine(body.eventId, 100);
+      const status = ['yes', 'no', 'maybe'].includes(body.status) ? body.status : '';
+      if (!id || !status) return json({ error: '잘못된 참석 요청이에요.' }, 400);
+      const ev = data.events.find(e => e.id === id && e.status !== '숨김');
+      if (!ev) return json({ error: '일정을 찾을 수 없어요.' }, 404);
+      ev.attendance = ev.attendance || {};
+      if (ev.attendance[me.id] === status) delete ev.attendance[me.id]; // 같은 버튼 → 취소
+      else ev.attendance[me.id] = status;
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });
     }

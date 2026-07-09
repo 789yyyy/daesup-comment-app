@@ -801,3 +801,30 @@ html[data-theme="dark"] .user-row { background: rgba(255,255,255,.04); }
 html[data-theme="dark"] .view-toggle { background: rgba(255,255,255,.06); }
 html[data-theme="dark"] .cal-cell { background: rgba(255,255,255,.03); }
 html[data-theme="dark"] .event-desc { color: #c7d5e2; }
+
+/* ===== 일정 참석 여부(RSVP) ===== */
+.rsvp-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.rsvp-btns { display: flex; gap: 8px; }
+.rsvp-btn {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  background: #fff;
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 14px;
+  transition: all .15s ease;
+}
+.rsvp-btn.active.yes { background: rgba(43,124,255,.14); border-color: var(--primary); color: var(--primary-dark); }
+.rsvp-btn.active.maybe { background: rgba(240,170,60,.16); border-color: #e6a23c; color: #b9791b; }
+.rsvp-btn.active.no { background: rgba(217,65,65,.12); border-color: var(--danger); color: var(--danger); }
+.rsvp-summary { margin-top: 12px; }
+.rsvp-line { margin: 4px 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.rsvp-line b { color: var(--text); }
+
+html[data-theme="dark"] .rsvp-btn { background: #0f1a2b; color: var(--muted); border-color: var(--line); }

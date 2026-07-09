@@ -485,7 +485,8 @@ function renderEventList() {
     t.textContent = ev.title;
     const meta = document.createElement('div');
     meta.className = 'event-meta';
-    meta.textContent = [ev.location, `🙂 ${ev.author}`].filter(Boolean).join(' · ');
+    meta.textContent = [ev.location, `🙂 ${ev.author}`, ev.going.length ? `✅ ${ev.going.length}` : '']
+      .filter(Boolean).join(' · ');
     body.append(t, meta);
     if (ev.description) {
       const desc = document.createElement('p');
@@ -505,6 +506,18 @@ function renderEventList() {
     }
     card.addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') openEventDetail(ev); });
     host.append(card);
+  }
+}
+
+async function rsvp(eventId, status) {
+  try {
+    const result = await api('rsvp', { method: 'POST', body: JSON.stringify({ eventId, status }) });
+    updateFromFeed(result.feed);
+    const fresh = state.events.find(e => e.id === eventId);
+    document.querySelector('.modal-overlay')?.remove();
+    if (fresh) openEventDetail(fresh);
+  } catch (error) {
+    alert(error.message);
   }
 }
 
@@ -528,6 +541,39 @@ function openEventDetail(ev) {
     desc.textContent = ev.description;
     body.append(desc);
   }
+
+  // ---- 참석 여부 ----
+  const rsvpBox = document.createElement('div');
+  rsvpBox.className = 'rsvp-box';
+  const btns = document.createElement('div');
+  btns.className = 'rsvp-btns';
+  [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rsvp-btn' + (ev.myRsvp === st ? ` active ${st}` : '');
+    b.textContent = label;
+    b.addEventListener('click', () => rsvp(ev.id, st));
+    btns.append(b);
+  });
+  rsvpBox.append(btns);
+
+  const summary = document.createElement('div');
+  summary.className = 'rsvp-summary';
+  const line = (label, names, count) => {
+    const p = document.createElement('p');
+    p.className = 'rsvp-line';
+    const b = document.createElement('b');
+    b.textContent = `${label} ${names ? names.length : count}`;
+    p.append(b);
+    if (names && names.length) p.append(document.createTextNode(` · ${names.join(', ')}`));
+    summary.append(p);
+  };
+  line('✅ 참석', ev.going);
+  line('🤔 미정', ev.maybe);
+  line('❌ 불참', null, ev.notGoing);
+  rsvpBox.append(summary);
+  body.append(rsvpBox);
+
   if (canModerate(ev)) {
     const del = document.createElement('button');
     del.className = 'danger-light-btn';
