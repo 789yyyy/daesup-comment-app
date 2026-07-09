@@ -799,12 +799,34 @@ function renderEventList() {
     meta.className = 'event-meta';
     meta.textContent = [ev.location, `🙂 ${ev.author}`].filter(Boolean).join(' · ');
     body.append(titleRow, meta);
-    const goingNames = eventGoingNames(ev);
-    if (goingNames.length) {
-      const att = document.createElement('div');
-      att.className = 'event-attendees';
-      att.textContent = `✅ 참석 ${goingNames.length}: ${goingNames.join(', ')}`;
-      body.append(att);
+    if (ev.federation) {
+      const partsBox = document.createElement('div');
+      partsBox.className = 'event-parts';
+      (ev.parts || []).forEach(p => {
+        const prow = document.createElement('div');
+        prow.className = 'event-part-row';
+        prow.append(categoryBadge(p.category));
+        if (p.name) {
+          const nm = document.createElement('span');
+          nm.className = 'event-part-name';
+          nm.textContent = p.name;
+          prow.append(nm);
+        }
+        const att = document.createElement('span');
+        att.className = 'event-part-att';
+        att.textContent = p.going.length ? `✅ ${p.going.join(', ')}` : '참석자 없음';
+        prow.append(att);
+        partsBox.append(prow);
+      });
+      body.append(partsBox);
+    } else {
+      const goingNames = ev.going || [];
+      if (goingNames.length) {
+        const att = document.createElement('div');
+        att.className = 'event-attendees';
+        att.textContent = `✅ 참석 ${goingNames.length}: ${goingNames.join(', ')}`;
+        body.append(att);
+      }
     }
     if (ev.description) {
       const desc = document.createElement('p');
