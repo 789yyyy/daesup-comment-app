@@ -77,9 +77,19 @@
       <div id="postList" class="post-list"></div>
     </section>
 
-    <!-- 일정 (다음 단계) -->
+    <!-- 일정 -->
     <section id="tab-events" class="tab-panel hidden">
-      <div class="panel"><p class="help">일정(달력·목록) 기능은 다음 단계에서 추가돼요.</p></div>
+      <div class="toolbar panel">
+        <div class="toolbar-actions">
+          <div class="view-toggle">
+            <button id="viewCalendar" class="view-btn active" type="button">달력</button>
+            <button id="viewList" class="view-btn" type="button">목록</button>
+          </div>
+          <button id="addEventBtn" class="primary-btn" type="button">일정 추가</button>
+        </div>
+      </div>
+      <div id="calendarView" class="panel calendar"></div>
+      <div id="listView" class="event-list hidden"></div>
     </section>
 
     <!-- 관리자 -->

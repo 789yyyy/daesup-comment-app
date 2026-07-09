@@ -20,7 +20,9 @@ const state = {
   settings: {},
   pendingUsers: [],
   allUsers: [],
-  expandedPosts: new Set()
+  expandedPosts: new Set(),
+  eventView: 'calendar',
+  calMonth: new Date()
 };
 
 function formatDate(value) {
@@ -108,6 +110,7 @@ function updateFromFeed(feed) {
   state.allUsers = feed.allUsers || [];
   applySettings();
   renderPosts();
+  renderEvents();
   renderAdmin();
 }
 
@@ -335,6 +338,259 @@ async function adminUser(action, userId) {
   }
 }
 
+// ===== 일정 =====
+function ymd(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+function eventDateKey(start) {
+  const m = String(start).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+}
+function eventTimeLabel(ev) {
+  if (ev.allDay) return '종일';
+  const m = String(ev.start).match(/T(\d{2}):(\d{2})/);
+  return m ? `${m[1]}:${m[2]}` : '';
+}
+function eventWhenLabel(ev) {
+  const key = eventDateKey(ev.start);
+  if (!key) return String(ev.start);
+  const [y, m, d] = key.split('-').map(Number);
+  const dow = '일월화수목금토'[new Date(y, m - 1, d).getDay()];
+  const time = ev.allDay ? '종일' : eventTimeLabel(ev);
+  return `${m}/${d}(${dow}) ${time}`.trim();
+}
+
+function renderEvents() {
+  const cal = state.eventView !== 'list';
+  $('#calendarView').classList.toggle('hidden', !cal);
+  $('#listView').classList.toggle('hidden', cal);
+  $('#viewCalendar').classList.toggle('active', cal);
+  $('#viewList').classList.toggle('active', !cal);
+  if (cal) renderCalendar(); else renderEventList();
+}
+
+function makeBtn(text, onClick, className = 'cal-nav') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = className;
+  b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderCalendar() {
+  const host = $('#calendarView');
+  host.innerHTML = '';
+  const view = state.calMonth;
+  const year = view.getFullYear();
+  const month = view.getMonth();
+  const first = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const startDow = first.getDay();
+  const todayKey = ymd(new Date());
+
+  const header = document.createElement('div');
+  header.className = 'cal-header';
+  const title = document.createElement('div');
+  title.className = 'cal-title';
+  title.textContent = `${year}년 ${month + 1}월`;
+  header.append(
+    makeBtn('‹', () => { state.calMonth = new Date(year, month - 1, 1); renderCalendar(); }),
+    title,
+    makeBtn('›', () => { state.calMonth = new Date(year, month + 1, 1); renderCalendar(); }),
+    makeBtn('오늘', () => { state.calMonth = new Date(); renderCalendar(); }, 'cal-today secondary-btn')
+  );
+  host.append(header);
+
+  const wd = document.createElement('div');
+  wd.className = 'cal-weekdays';
+  ['일', '월', '화', '수', '목', '금', '토'].forEach((d, i) => {
+    const s = document.createElement('span');
+    s.textContent = d;
+    if (i === 0) s.classList.add('sun');
+    if (i === 6) s.classList.add('sat');
+    wd.append(s);
+  });
+  host.append(wd);
+
+  const byDate = {};
+  state.events.forEach(ev => {
+    const k = eventDateKey(ev.start);
+    if (k) (byDate[k] = byDate[k] || []).push(ev);
+  });
+
+  const grid = document.createElement('div');
+  grid.className = 'cal-grid';
+  const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - startDow + 1;
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell';
+    if (dayNum < 1 || dayNum > daysInMonth) { cell.classList.add('empty'); grid.append(cell); continue; }
+    const dateObj = new Date(year, month, dayNum);
+    const key = ymd(dateObj);
+    const num = document.createElement('div');
+    num.className = 'cal-day';
+    num.textContent = dayNum;
+    if (dateObj.getDay() === 0) num.classList.add('sun');
+    if (dateObj.getDay() === 6) num.classList.add('sat');
+    if (key === todayKey) cell.classList.add('today');
+    cell.append(num);
+
+    const evs = (byDate[key] || []).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    evs.slice(0, 3).forEach(ev => {
+      const chip = document.createElement('div');
+      chip.className = 'cal-event';
+      chip.textContent = ev.title;
+      chip.addEventListener('click', e => { e.stopPropagation(); openEventDetail(ev); });
+      cell.append(chip);
+    });
+    if (evs.length > 3) {
+      const more = document.createElement('div');
+      more.className = 'cal-more';
+      more.textContent = `+${evs.length - 3}`;
+      cell.append(more);
+    }
+    cell.addEventListener('click', () => openEventModal(key));
+    grid.append(cell);
+  }
+  host.append(grid);
+}
+
+function renderEventList() {
+  const host = $('#listView');
+  host.innerHTML = '';
+  if (!state.events.length) {
+    host.innerHTML = '<div class="panel"><p class="help">등록된 일정이 없어요. 「일정 추가」를 눌러보세요.</p></div>';
+    return;
+  }
+  const sorted = [...state.events].sort((a, b) => timeValue(a.start) - timeValue(b.start));
+  const todayKey = ymd(new Date());
+  for (const ev of sorted) {
+    const card = document.createElement('div');
+    card.className = 'event-card';
+    if (eventDateKey(ev.start) < todayKey) card.classList.add('past');
+
+    const when = document.createElement('div');
+    when.className = 'event-when';
+    when.textContent = eventWhenLabel(ev);
+
+    const body = document.createElement('div');
+    body.className = 'event-body';
+    const t = document.createElement('div');
+    t.className = 'event-title';
+    t.textContent = ev.title;
+    const meta = document.createElement('div');
+    meta.className = 'event-meta';
+    meta.textContent = [ev.location, `🙂 ${ev.author}`].filter(Boolean).join(' · ');
+    body.append(t, meta);
+    if (ev.description) {
+      const desc = document.createElement('p');
+      desc.className = 'event-desc';
+      desc.textContent = ev.description;
+      body.append(desc);
+    }
+
+    card.append(when, body);
+    if (canModerate(ev)) {
+      const del = document.createElement('button');
+      del.className = 'danger-text';
+      del.type = 'button';
+      del.textContent = '삭제';
+      del.addEventListener('click', () => deleteItem('event', ev.id));
+      card.append(del);
+    }
+    card.addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') openEventDetail(ev); });
+    host.append(card);
+  }
+}
+
+function openEventDetail(ev) {
+  const { body, close } = createModal(ev.title || '일정');
+  const add = (label, val) => {
+    if (!val) return;
+    const p = document.createElement('p');
+    p.className = 'detail-row';
+    const b = document.createElement('b');
+    b.textContent = `${label} `;
+    p.append(b, document.createTextNode(val));
+    body.append(p);
+  };
+  add('🗓', eventWhenLabel(ev));
+  add('📍', ev.location);
+  add('🙂', ev.author);
+  if (ev.description) {
+    const desc = document.createElement('p');
+    desc.className = 'event-desc';
+    desc.textContent = ev.description;
+    body.append(desc);
+  }
+  if (canModerate(ev)) {
+    const del = document.createElement('button');
+    del.className = 'danger-light-btn';
+    del.type = 'button';
+    del.textContent = '일정 삭제';
+    del.style.marginTop = '14px';
+    del.addEventListener('click', async () => { await deleteItem('event', ev.id); close(); });
+    body.append(del);
+  }
+}
+
+function openEventModal(prefillDate) {
+  const { body, close } = createModal('일정 추가');
+  const form = document.createElement('form');
+  form.className = 'modal-form';
+  const date = prefillDate || ymd(new Date());
+  form.innerHTML = `
+    <label class="field"><span>제목</span><input name="title" type="text" maxlength="100" placeholder="일정 제목" required /></label>
+    <label class="checkbox-field"><input name="allDay" type="checkbox" /> <span>종일</span></label>
+    <label class="field"><span>날짜</span><input name="date" type="date" value="${date}" required /></label>
+    <label class="field time-field"><span>시간</span><input name="time" type="time" value="19:00" /></label>
+    <label class="field"><span>장소 (선택)</span><input name="location" type="text" maxlength="100" placeholder="장소" /></label>
+    <label class="field"><span>설명 (선택)</span><textarea name="description" rows="3" maxlength="1000" placeholder="설명"></textarea></label>
+  `;
+  const submit = document.createElement('button');
+  submit.className = 'primary-btn';
+  submit.type = 'submit';
+  submit.textContent = '등록';
+  form.append(submit);
+  body.append(form);
+
+  const allDay = form.elements.allDay;
+  const timeField = $('.time-field', form);
+  const syncTime = () => timeField.classList.toggle('hidden', allDay.checked);
+  allDay.addEventListener('change', syncTime);
+  syncTime();
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const title = form.elements.title.value.trim();
+    const d = form.elements.date.value;
+    if (!title || !d) return;
+    const start = allDay.checked ? d : `${d}T${form.elements.time.value || '00:00'}`;
+    try {
+      submit.disabled = true;
+      const result = await api('event', {
+        method: 'POST',
+        body: JSON.stringify({
+          title, start, allDay: allDay.checked,
+          location: form.elements.location.value.trim(),
+          description: form.elements.description.value.trim()
+        })
+      });
+      updateFromFeed(result.feed);
+      close();
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
 // ===== 모달 (글쓰기) =====
 function createModal(titleText) {
   const overlay = document.createElement('div');
@@ -477,6 +733,10 @@ function bindGlobal() {
   $('#writeBtn').addEventListener('click', openWriteModal);
   $('#refreshBtn').addEventListener('click', loadFeed);
   $$('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  $('#addEventBtn').addEventListener('click', () => openEventModal());
+  $('#viewCalendar').addEventListener('click', () => { state.eventView = 'calendar'; renderEvents(); });
+  $('#viewList').addEventListener('click', () => { state.eventView = 'list'; renderEvents(); });
 
   $('#themeToggle').addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
