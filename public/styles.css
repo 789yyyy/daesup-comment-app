@@ -912,6 +912,11 @@ html[data-theme="dark"] .date-pick input[type="date"] {
   border-color: var(--line);
   color-scheme: dark;
 }
+/* 모든 날짜·시간 입력(모달 포함) 다크 피커/아이콘 */
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="time"] {
+  color-scheme: dark;
+}
 
 /* 사용자 등급 관리 */
 .role-select {
