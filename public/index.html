@@ -3,135 +3,117 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>대나무숲</title>
+  <title>WAVY</title>
   <meta name="theme-color" content="#2b7cff" />
-  <meta name="description" content="익명으로 남긴 속마음 · 건의 · 칭찬을 나누는 대나무숲" />
+  <meta name="description" content="우리끼리 나누는 자유게시판 · 일정" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icons/icon.svg" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-  <!-- iOS 홈 화면 앱 설정 -->
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="대숲" />
+  <meta name="apple-mobile-web-app-title" content="WAVY" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- ===== 로그인 / 회원가입 ===== -->
+  <div id="authScreen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-logo">WAVY</div>
+      <p class="auth-sub">우리끼리 나누는 자유게시판 · 일정</p>
+      <div class="auth-tabs">
+        <button id="tabLogin" class="auth-tab active" type="button">로그인</button>
+        <button id="tabRegister" class="auth-tab" type="button">회원가입</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <label class="field"><span>이름 (아이디)</span><input id="loginUser" type="text" autocomplete="username" placeholder="이름" /></label>
+        <label class="field"><span>비밀번호</span><input id="loginPass" type="password" autocomplete="current-password" placeholder="비밀번호" /></label>
+        <button class="primary-btn" type="submit">로그인</button>
+      </form>
+
+      <form id="registerForm" class="auth-form hidden">
+        <label class="field"><span>이름 (아이디)</span><input id="regUser" type="text" autocomplete="username" placeholder="이름 (2~20자, 공백 없이)" /></label>
+        <label class="field"><span>비밀번호</span><input id="regPass" type="password" autocomplete="new-password" placeholder="비밀번호 (6자 이상)" /></label>
+        <button class="primary-btn" type="submit">가입 신청</button>
+        <p class="help">가입하면 관리자 승인 후 이용할 수 있어요. (첫 가입자는 관리자가 됩니다)</p>
+      </form>
+
+      <p id="authMsg" class="auth-msg"></p>
+    </div>
+  </div>
+
+  <!-- ===== 메인 앱 ===== -->
+  <div id="appScreen" class="app-shell hidden">
     <header class="hero">
       <div class="hero-top">
-        <div class="logo-badge">대숲</div>
+        <div class="logo-badge">W</div>
         <div class="hero-actions">
           <button id="installBtn" class="primary-btn hidden" type="button">📲 앱 설치</button>
           <button id="themeToggle" class="ghost-btn" type="button" aria-label="다크모드 전환">🌙</button>
-          <button id="adminToggle" class="ghost-btn" type="button">관리자</button>
+          <span id="meName" class="me-name"></span>
+          <button id="logoutBtn" class="ghost-btn" type="button">로그아웃</button>
         </div>
       </div>
-      <p class="eyebrow">WAVY anonymous board</p>
-      <h1 id="appTitle">대나무숲</h1>
-      <p id="appSubtitle" class="subtitle">익명으로 남긴 속마음 · 건의 · 칭찬</p>
-      <div id="notice" class="notice">서로 불편하지 않게, 선 넘는 내용은 운영진이 정리할 수 있어요.</div>
+      <h1 id="appTitle">WAVY</h1>
+      <p id="appSubtitle" class="subtitle">우리끼리 나누는 자유게시판 · 일정</p>
+      <div id="notice" class="notice"></div>
     </header>
 
-    <section id="adminPanel" class="panel admin-panel hidden" aria-label="관리자 패널">
-      <div class="panel-header">
-        <div>
-          <p class="eyebrow">admin mode</p>
-          <h2>관리자 설정</h2>
-        </div>
-        <button id="closeAdmin" class="ghost-btn" type="button">닫기</button>
-      </div>
+    <nav class="tabbar panel">
+      <button class="tab-btn active" type="button" data-tab="board">📋 게시판</button>
+      <button class="tab-btn" type="button" data-tab="events">📅 일정</button>
+      <button id="adminTabBtn" class="tab-btn hidden" type="button" data-tab="admin">🛡 승인관리</button>
+    </nav>
 
-      <div id="adminLoginBox" class="admin-login-box">
-        <label class="field">
-          <span>관리자 PIN</span>
-          <input id="adminPin" type="password" placeholder="관리자 비밀번호 입력" autocomplete="current-password" />
-        </label>
-        <div class="row gap wrap admin-pin-actions">
-          <button id="adminRefresh" class="secondary-btn" type="button">관리자 로그인</button>
+    <!-- 게시판 -->
+    <section id="tab-board" class="tab-panel">
+      <div class="toolbar panel">
+        <div class="toolbar-actions">
+          <button id="writeBtn" class="primary-btn" type="button">글쓰기</button>
+          <button id="refreshBtn" class="secondary-btn" type="button">새로고침</button>
         </div>
       </div>
-
-      <div id="adminTools" class="admin-grid hidden">
-        <form id="settingsForm" class="mini-card">
-          <h3>문구 바꾸기</h3>
-          <label class="field"><span>제목</span><input id="settingTitle" type="text" /></label>
-          <label class="field"><span>설명</span><input id="settingSubtitle" type="text" /></label>
-          <label class="field"><span>공지 문구</span><textarea id="settingNotice" rows="3"></textarea></label>
-          <button class="primary-btn" type="submit">문구 저장</button>
-        </form>
-
-        <div class="mini-card">
-          <h3>구글시트 연동</h3>
-          <p id="sheetSyncStatus" class="sync-status help"> 연동 상태 확인 중...</p>
-          <button id="syncNow" class="secondary-btn" type="button">구글시트 반영하기</button>
-        </div>
-
-        <div class="mini-card">
-          <h3>숨긴 글</h3>
-          <p class="help">숨긴 글을 확인하고 다시 복원할 수 있어요.</p>
-          <button id="showHiddenPosts" class="secondary-btn" type="button">숨긴 글 보기</button>
-        </div>
-
-        <div class="mini-card">
-          <h3>숨긴 댓글</h3>
-          <p class="help">숨긴 댓글을 확인하고 다시 복원할 수 있어요.</p>
-          <button id="showHiddenComments" class="secondary-btn" type="button">숨긴 댓글 보기</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="toolbar panel">
-      <div class="toolbar-actions">
-        <button id="writeBtn" class="primary-btn" type="button">글쓰기</button>
-        <button id="refreshBtn" class="secondary-btn" type="button">새로고침</button>
-      </div>
-      <div class="toolbar-filters">
-        <label class="field search-type-field">
-          <span>검색 기준</span>
-          <select id="searchType">
-            <option value="content">내용</option>
-            <option value="nickname">닉네임</option>
-          </select>
-        </label>
-        <label class="field search-field">
-          <span>검색</span>
-          <input id="searchInput" type="search" placeholder="내용 검색" />
-        </label>
-        <label class="field category-field">
-          <span>카테고리</span>
-          <select id="categoryFilter">
-            <option value="all">전체</option>
-          </select>
-        </label>
-      </div>
-    </section>
-
-    <main>
       <div id="status" class="status">불러오는 중...</div>
       <div id="postList" class="post-list"></div>
-    </main>
+    </section>
+
+    <!-- 일정 (다음 단계) -->
+    <section id="tab-events" class="tab-panel hidden">
+      <div class="panel"><p class="help">일정(달력·목록) 기능은 다음 단계에서 추가돼요.</p></div>
+    </section>
+
+    <!-- 관리자 -->
+    <section id="tab-admin" class="tab-panel hidden">
+      <div class="panel">
+        <h2>가입 승인 대기</h2>
+        <div id="pendingList" class="user-list"></div>
+      </div>
+      <div class="panel">
+        <h2>전체 사용자</h2>
+        <div id="userList" class="user-list"></div>
+      </div>
+    </section>
   </div>
 
   <template id="postTemplate">
     <article class="post-card">
       <div class="post-meta">
         <div class="post-left-meta">
-          <span class="chip category"></span>
-          <span class="post-nickname"></span>
+          <span class="post-author"></span>
         </div>
         <span class="date"></span>
       </div>
+      <h3 class="post-title"></h3>
       <p class="post-content"></p>
       <div class="post-votes"></div>
       <div class="comment-count"></div>
       <div class="comments"></div>
       <form class="comment-form">
-        <input name="nickname" type="text" placeholder="닉네임" maxlength="20" />
-        <input name="content" type="text" placeholder="내용" maxlength="600" required />
+        <input name="content" type="text" placeholder="댓글 달기" maxlength="1000" required />
         <button type="submit">댓글</button>
       </form>
-      <button class="delete-post danger-text hidden" type="button">글 숨김</button>
+      <button class="delete-post danger-text hidden" type="button">삭제</button>
     </article>
   </template>
 
