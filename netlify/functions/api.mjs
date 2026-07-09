@@ -309,7 +309,7 @@ export default async (req) => {
         id: username,
         salt,
         hash: hashPassword(password, salt),
-        role: isFirst ? 'admin' : 'user',
+        role: isFirst ? 'admin' : 'member',
         status: isFirst ? 'approved' : 'pending',
         createdAt: nowISO()
       };
@@ -349,6 +349,8 @@ export default async (req) => {
 
     const body = req.method === 'POST' ? await readBody(req) : {};
     const isAdmin = me.role === 'admin';
+    const isStaff = me.role === 'staff';
+    const canModerate = isAdmin || isStaff; // 콘텐츠 삭제 권한
 
     // ----- 게시글 -----
     if (req.method === 'POST' && action === 'post') {
@@ -356,6 +358,7 @@ export default async (req) => {
       const content = cleanText(body.content, 5000);
       if (!content) return json({ error: '내용을 입력해 주세요.' }, 400);
       const category = POST_CATEGORIES.includes(body.category) ? body.category : '자유게시판';
+      if (category === '공지사항' && !isAdmin) return json({ error: '공지사항은 관리자만 작성할 수 있어요.' }, 403);
       data.posts.unshift({
         id: makeId('post'), authorId: me.id, title, content, category,
         createdAt: nowISO(), status: '게시'
@@ -438,7 +441,7 @@ export default async (req) => {
       const id = oneLine(body.id || body.postId || body.commentId || body.eventId, 100);
       const item = list.find(x => x.id === id);
       if (!item) return json({ error: '대상을 찾을 수 없어요.' }, 404);
-      if (item.authorId !== me.id && !isAdmin) return json({ error: '삭제 권한이 없어요.' }, 403);
+      if (item.authorId !== me.id && !canModerate) return json({ error: '삭제 권한이 없어요.' }, 403);
       item.status = '숨김';
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });
@@ -459,6 +462,29 @@ export default async (req) => {
       const targetId = oneLine(body.userId, 40);
       if (targetId === me.id) return json({ error: '자신은 거절할 수 없어요.' }, 400);
       data.users = data.users.filter(u => u.id !== targetId);
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
+    if (req.method === 'POST' && action === 'delete-user') {
+      if (!isAdmin) return json({ error: '관리자만 할 수 있어요.' }, 403);
+      const targetId = oneLine(body.userId, 40);
+      if (targetId === me.id) return json({ error: '자신은 삭제할 수 없어요.' }, 400);
+      if (!data.users.some(u => u.id === targetId)) return json({ error: '사용자를 찾을 수 없어요.' }, 404);
+      data.users = data.users.filter(u => u.id !== targetId);
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
+    if (req.method === 'POST' && action === 'set-role') {
+      if (!isAdmin) return json({ error: '관리자만 할 수 있어요.' }, 403);
+      const targetId = oneLine(body.userId, 40);
+      const role = ['admin', 'staff', 'member'].includes(body.role) ? body.role : '';
+      if (!role) return json({ error: '등급 값이 올바르지 않아요.' }, 400);
+      if (targetId === me.id) return json({ error: '자신의 등급은 바꿀 수 없어요.' }, 400);
+      const user = data.users.find(u => u.id === targetId);
+      if (!user) return json({ error: '사용자를 찾을 수 없어요.' }, 404);
+      user.role = role;
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });
     }

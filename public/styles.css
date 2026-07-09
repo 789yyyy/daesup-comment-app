@@ -907,3 +907,24 @@ html[data-theme="dark"] .filter-chip.active { background: var(--primary); }
   color: var(--text);
 }
 html[data-theme="dark"] .date-pick input[type="date"] { background: #0f1a2b; color: var(--text); border-color: var(--line); }
+
+/* 사용자 등급 관리 */
+.role-select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 700;
+}
+.role-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eaf4ff;
+  color: var(--primary-dark);
+  font-weight: 800;
+  font-size: 13px;
+}
+html[data-theme="dark"] .role-select { background: #0f1a2b; color: var(--text); border-color: var(--line); }
+html[data-theme="dark"] .role-badge { background: rgba(127,180,255,.16); color: #9ecbff; }

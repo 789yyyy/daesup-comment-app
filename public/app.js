@@ -86,7 +86,7 @@ function enterApp(me) {
   state.me = me;
   $('#authScreen').classList.add('hidden');
   $('#appScreen').classList.remove('hidden');
-  $('#meName').textContent = me.id;
+  $('#meName').textContent = `${me.id} · ${roleLabel(me.role)}`;
   $('#adminTabBtn').classList.toggle('hidden', me.role !== 'admin');
   loadFeed();
 }
@@ -184,8 +184,11 @@ function commentsFor(postId) {
     .sort((a, b) => timeValue(a.createdAt) - timeValue(b.createdAt));
 }
 
+const ROLE_LABELS = { admin: '관리자', staff: '운영자', member: '일반회원', user: '일반회원' };
+function roleLabel(r) { return ROLE_LABELS[r] || '일반회원'; }
+
 function canModerate(item) {
-  return item.mine || state.me?.role === 'admin';
+  return item.mine || state.me?.role === 'admin' || state.me?.role === 'staff';
 }
 
 // ===== 투표 =====
@@ -369,10 +372,37 @@ function renderAdmin() {
     row.className = 'user-row';
     const name = document.createElement('span');
     name.className = 'user-name';
-    const badge = u.role === 'admin' ? ' 🛡관리자' : '';
-    const st = u.status === 'approved' ? '' : ` (${u.status})`;
-    name.textContent = `${u.id}${badge}${st}`;
+    const st = u.status === 'approved' ? '' : ` · ${u.status}`;
+    const isMe = u.id === state.me?.id;
+    name.textContent = `${u.id}${isMe ? ' (나)' : ''}${st}`;
     row.append(name);
+
+    const actions = document.createElement('div');
+    actions.className = 'row gap wrap';
+    if (isMe) {
+      const badge = document.createElement('span');
+      badge.className = 'role-badge';
+      badge.textContent = roleLabel(u.role);
+      actions.append(badge);
+    } else {
+      const sel = document.createElement('select');
+      sel.className = 'role-select';
+      [['admin', '관리자'], ['staff', '운영자'], ['member', '일반회원']].forEach(([val, label]) => {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = label;
+        if (val === u.role || (val === 'member' && !['admin', 'staff'].includes(u.role))) opt.selected = true;
+        sel.append(opt);
+      });
+      sel.addEventListener('change', () => setUserRole(u.id, sel.value));
+      const del = document.createElement('button');
+      del.className = 'danger-light-btn';
+      del.type = 'button';
+      del.textContent = '삭제';
+      del.addEventListener('click', () => deleteUser(u.id));
+      actions.append(sel, del);
+    }
+    row.append(actions);
     users.append(row);
   }
 }
@@ -380,6 +410,26 @@ function renderAdmin() {
 async function adminUser(action, userId) {
   try {
     const result = await api(action, { method: 'POST', body: JSON.stringify({ userId }) });
+    updateFromFeed(result.feed);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function setUserRole(userId, role) {
+  try {
+    const result = await api('set-role', { method: 'POST', body: JSON.stringify({ userId, role }) });
+    updateFromFeed(result.feed);
+  } catch (error) {
+    alert(error.message);
+    renderAdmin();
+  }
+}
+
+async function deleteUser(userId) {
+  if (!confirm(`${userId} 사용자를 삭제할까요? 되돌릴 수 없어요.`)) return;
+  try {
+    const result = await api('delete-user', { method: 'POST', body: JSON.stringify({ userId }) });
     updateFromFeed(result.feed);
   } catch (error) {
     alert(error.message);
@@ -805,7 +855,8 @@ function openWriteModal() {
   const { body, close } = createModal('글쓰기');
   const form = document.createElement('form');
   form.className = 'modal-form';
-  const catOptions = POST_CATEGORIES.map(c => `<option value="${c}"${c === '자유게시판' ? ' selected' : ''}>${c}</option>`).join('');
+  const writable = state.me?.role === 'admin' ? POST_CATEGORIES : POST_CATEGORIES.filter(c => c !== '공지사항');
+  const catOptions = writable.map(c => `<option value="${c}"${c === '자유게시판' ? ' selected' : ''}>${c}</option>`).join('');
   form.innerHTML = `
     <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
     <label class="field"><span>제목 (선택)</span><input name="title" type="text" maxlength="100" placeholder="제목" /></label>
