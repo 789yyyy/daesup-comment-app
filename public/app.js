@@ -282,7 +282,7 @@ function renderPosts() {
     card.dataset.postId = post.id;
     $('.post-author', node).textContent = post.author;
     $('.post-left-meta', node).prepend(makeBadge(post.category, postCategoryColor(post.category)));
-    $('.date', node).textContent = formatDate(post.createdAt);
+    $('.date', node).textContent = formatDate(post.createdAt) + (post.edited ? ' (수정됨)' : '');
 
     const titleEl = $('.post-title', node);
     if (post.title) titleEl.textContent = post.title; else titleEl.remove();
@@ -327,6 +327,12 @@ function renderPosts() {
 
     const del = $('.delete-post', node);
     if (canModerate(post)) {
+      const edit = document.createElement('button');
+      edit.className = 'edit-text';
+      edit.type = 'button';
+      edit.textContent = '수정';
+      edit.addEventListener('click', () => openWriteModal(post));
+      del.parentNode.insertBefore(edit, del);
       del.classList.remove('hidden');
       del.addEventListener('click', () => deleteItem('post', post.id));
     }
@@ -827,19 +833,25 @@ function renderEventList() {
           nm.textContent = p.name;
           prow.append(nm);
         }
+        const pcap = p.capacity || 0;
+        const pfull = pcap > 0 && p.going.length >= pcap;
         const att = document.createElement('span');
         att.className = 'event-part-att';
-        att.textContent = p.going.length ? `✅ ${p.going.join(', ')}` : '참석자 없음';
+        att.textContent = p.going.length
+          ? `✅ ${p.going.length}${pcap ? `/${pcap}` : ''}${pfull ? ' 마감' : ''}: ${p.going.join(', ')}`
+          : (pcap ? `✅ 0/${pcap}` : '참석자 없음');
         prow.append(att);
         partsBox.append(prow);
       });
       body.append(partsBox);
     } else {
+      const cap = ev.capacity || 0;
       const goingNames = ev.going || [];
-      if (goingNames.length) {
+      const full = cap > 0 && goingNames.length >= cap;
+      if (goingNames.length || cap) {
         const att = document.createElement('div');
         att.className = 'event-attendees';
-        att.textContent = `✅ 참석 ${goingNames.length}: ${goingNames.join(', ')}`;
+        att.textContent = `✅ 참석 ${goingNames.length}${cap ? `/${cap}` : ''}${full ? ' · 마감' : ''}${goingNames.length ? `: ${goingNames.join(', ')}` : ''}`;
         body.append(att);
       }
     }
@@ -884,6 +896,8 @@ function buildRsvpBox(ev, part, past) {
     const freshEv = state.events.find(e => e.id === ev.id) || ev;
     const target = part ? ((freshEv.parts || []).find(p => p.id === part.id) || part) : freshEv;
     box.innerHTML = '';
+    const cap = target.capacity || 0;
+    const full = cap > 0 && target.going.length >= cap;
 
     if (past) {
       const note = document.createElement('p');
@@ -896,8 +910,10 @@ function buildRsvpBox(ev, part, past) {
       [['yes', '✅ 참석'], ['maybe', '🤔 미정'], ['no', '❌ 불참']].forEach(([st, label]) => {
         const b = document.createElement('button');
         b.type = 'button';
+        const blockedFull = st === 'yes' && full && target.myRsvp !== 'yes';
         b.className = 'rsvp-btn' + (target.myRsvp === st ? ` active ${st}` : '');
-        b.textContent = label;
+        b.textContent = blockedFull ? '✅ 마감' : label;
+        b.disabled = blockedFull;
         b.addEventListener('click', async () => {
           [...btns.children].forEach(c => { c.disabled = true; });
           const ok = await doRsvp(ev.id, st, part ? part.id : undefined);
@@ -920,7 +936,13 @@ function buildRsvpBox(ev, part, past) {
       if (names && names.length) p.append(document.createTextNode(` · ${names.join(', ')}`));
       summary.append(p);
     };
-    line('✅ 참석', target.going);
+    const goP = document.createElement('p');
+    goP.className = 'rsvp-line';
+    const goB = document.createElement('b');
+    goB.textContent = `✅ 참석 ${target.going.length}${cap ? `/${cap}` : ''}${full ? ' · 마감' : ''}`;
+    goP.append(goB);
+    if (target.going.length) goP.append(document.createTextNode(` · ${target.going.join(', ')}`));
+    summary.append(goP);
     line('🤔 미정', target.maybe);
     line('❌ 불참', null, target.notGoing);
     box.append(summary);
@@ -980,6 +1002,12 @@ function openEventDetail(ev) {
   const footer = document.createElement('div');
   footer.className = 'modal-footer';
   if (canModerate(ev)) {
+    const edit = document.createElement('button');
+    edit.className = 'edit-text del-small';
+    edit.type = 'button';
+    edit.textContent = '수정';
+    edit.addEventListener('click', () => { close(); openEventModal(null, ev); });
+    footer.append(edit);
     const del = document.createElement('button');
     del.className = 'danger-text del-small';
     del.type = 'button';
@@ -996,19 +1024,22 @@ function openEventDetail(ev) {
   body.append(footer);
 }
 
-function openEventModal(prefillDate) {
-  const { body, close } = createModal('일정 추가');
+function openEventModal(prefillDate, editEvent) {
+  const editing = !!editEvent;
+  const { body, close } = createModal(editing ? '일정 수정' : '일정 추가');
   const form = document.createElement('form');
   form.className = 'modal-form';
-  const date = prefillDate || ymd(new Date());
-  const catOptions = EVENT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+  const date = editing ? (eventDateKey(editEvent.start) || ymd(new Date())) : (prefillDate || ymd(new Date()));
+  const selCat = editing && !editEvent.federation ? editEvent.category : '';
+  const catOptions = EVENT_CATEGORIES.map(c => `<option value="${c}"${c === selCat ? ' selected' : ''}>${c}</option>`).join('');
   form.innerHTML = `
     <label class="checkbox-field"><input name="federation" type="checkbox" /> <span>🔗 연방모드 (한 일정에 여러 카테고리)</span></label>
     <div class="single-cat">
       <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
+      <label class="field"><span>참석 정원 (0 = 무제한)</span><input name="capacity" type="number" min="0" value="0" /></label>
     </div>
     <div class="fed-parts hidden">
-      <div class="field"><span>카테고리 슬롯 (각각 참석을 따로 받아요)</span></div>
+      <div class="field"><span>카테고리 슬롯 (각각 참석·정원을 따로 받아요)</span></div>
       <div class="parts-list"></div>
       <button type="button" class="secondary-btn add-part">+ 슬롯 추가</button>
     </div>
@@ -1022,20 +1053,21 @@ function openEventModal(prefillDate) {
   const submit = document.createElement('button');
   submit.className = 'primary-btn';
   submit.type = 'submit';
-  submit.textContent = '등록';
+  submit.textContent = editing ? '수정' : '등록';
   form.append(submit);
   body.append(form);
 
   const partsList = $('.parts-list', form);
-  const addPart = (cat = '방탈출') => {
+  const addPart = (part = {}) => {
     const row = document.createElement('div');
     row.className = 'part-row';
+    if (part.id) row.dataset.partId = part.id;
     const sel = document.createElement('select');
     sel.className = 'part-cat';
     EVENT_CATEGORIES.forEach(c => {
       const o = document.createElement('option');
       o.value = c; o.textContent = c;
-      if (c === cat) o.selected = true;
+      if (c === (part.category || '방탈출')) o.selected = true;
       sel.append(o);
     });
     const nameInput = document.createElement('input');
@@ -1043,12 +1075,19 @@ function openEventModal(prefillDate) {
     nameInput.type = 'text';
     nameInput.placeholder = '이름(선택)';
     nameInput.maxLength = 40;
+    nameInput.value = part.name || '';
+    const capInput = document.createElement('input');
+    capInput.className = 'part-cap-input';
+    capInput.type = 'number';
+    capInput.min = '0';
+    capInput.value = String(part.capacity || 0);
+    capInput.title = '정원(0=무제한)';
     const rm = document.createElement('button');
     rm.type = 'button';
     rm.className = 'danger-light-btn part-rm';
     rm.textContent = '×';
     rm.addEventListener('click', () => row.remove());
-    row.append(sel, nameInput, rm);
+    row.append(sel, nameInput, capInput, rm);
     partsList.append(row);
   };
 
@@ -1057,7 +1096,7 @@ function openEventModal(prefillDate) {
     const on = fed.checked;
     $('.single-cat', form).classList.toggle('hidden', on);
     $('.fed-parts', form).classList.toggle('hidden', !on);
-    if (on && !partsList.children.length) { addPart('방탈출'); addPart('방탈출'); }
+    if (on && !partsList.children.length) { addPart({ category: '방탈출' }); addPart({ category: '방탈출' }); }
   };
   fed.addEventListener('change', syncFed);
   $('.add-part', form).addEventListener('click', () => addPart());
@@ -1066,6 +1105,24 @@ function openEventModal(prefillDate) {
   const timeField = $('.time-field', form);
   const syncTime = () => timeField.classList.toggle('hidden', allDay.checked);
   allDay.addEventListener('change', syncTime);
+
+  // 수정 모드 프리필
+  if (editing) {
+    form.elements.title.value = editEvent.title || '';
+    form.elements.allDay.checked = !!editEvent.allDay;
+    form.elements.location.value = editEvent.location || '';
+    form.elements.description.value = editEvent.description || '';
+    const tm = String(editEvent.start).match(/T(\d{2}:\d{2})/);
+    if (tm) form.elements.time.value = tm[1];
+    if (editEvent.federation) {
+      fed.checked = true;
+      (editEvent.parts || []).forEach(p => addPart(p));
+    } else {
+      form.elements.capacity.value = String(editEvent.capacity || 0);
+    }
+    fed.disabled = true; // 수정 시 모드 전환 불가
+  }
+  syncFed();
   syncTime();
 
   form.addEventListener('submit', async event => {
@@ -1082,17 +1139,21 @@ function openEventModal(prefillDate) {
     let payload;
     if (fed.checked) {
       const parts = [...partsList.querySelectorAll('.part-row')].map(r => ({
+        id: r.dataset.partId || undefined,
         category: $('.part-cat', r).value,
-        name: $('.part-name-input', r).value.trim()
+        name: $('.part-name-input', r).value.trim(),
+        capacity: Number($('.part-cap-input', r).value) || 0
       }));
-      if (!parts.length) { alert('연방모드는 슬롯을 1개 이상 추가해 주세요.'); return; }
+      if (!parts.length) { alert('연방모드는 슬롯을 1개 이상 남겨 주세요.'); return; }
       payload = { ...common, federation: true, parts };
     } else {
-      payload = { ...common, category: form.elements.category.value };
+      payload = { ...common, category: form.elements.category.value, capacity: Number(form.elements.capacity.value) || 0 };
     }
     try {
       submit.disabled = true;
-      const result = await api('event', { method: 'POST', body: JSON.stringify(payload) });
+      const result = editing
+        ? await api('edit-event', { method: 'POST', body: JSON.stringify({ id: editEvent.id, ...payload }) })
+        : await api('event', { method: 'POST', body: JSON.stringify(payload) });
       updateFromFeed(result.feed);
       close();
     } catch (error) {
@@ -1131,22 +1192,28 @@ function createModal(titleText) {
   return { body, close };
 }
 
-function openWriteModal() {
-  const { body, close } = createModal('글쓰기');
+function openWriteModal(post) {
+  const editing = !!post;
+  const { body, close } = createModal(editing ? '글 수정' : '글쓰기');
   const form = document.createElement('form');
   form.className = 'modal-form';
   const canNotice = state.me?.role === 'admin' || state.me?.role === 'staff';
   const writable = canNotice ? POST_CATEGORIES : POST_CATEGORIES.filter(c => c !== '공지사항');
-  const catOptions = writable.map(c => `<option value="${c}"${c === '자유게시판' ? ' selected' : ''}>${c}</option>`).join('');
+  const selCat = editing ? post.category : '자유게시판';
+  const catOptions = writable.map(c => `<option value="${c}"${c === selCat ? ' selected' : ''}>${c}</option>`).join('');
   form.innerHTML = `
     <label class="field"><span>카테고리</span><select name="category">${catOptions}</select></label>
     <label class="field"><span>제목 (선택)</span><input name="title" type="text" maxlength="100" placeholder="제목" /></label>
     <label class="field"><span>내용</span><textarea name="content" rows="6" maxlength="5000" placeholder="자유롭게 적어주세요" required></textarea></label>
   `;
+  if (editing) {
+    form.elements.title.value = post.title || '';
+    form.elements.content.value = post.content || '';
+  }
   const submit = document.createElement('button');
   submit.className = 'primary-btn';
   submit.type = 'submit';
-  submit.textContent = '등록';
+  submit.textContent = editing ? '수정' : '등록';
   form.append(submit);
   body.append(form);
   setTimeout(() => form.elements.content?.focus(), 0);
@@ -1159,7 +1226,9 @@ function openWriteModal() {
     if (!content) return;
     try {
       submit.disabled = true;
-      const result = await api('post', { method: 'POST', body: JSON.stringify({ title, content, category }) });
+      const result = editing
+        ? await api('edit-post', { method: 'POST', body: JSON.stringify({ id: post.id, title, content, category }) })
+        : await api('post', { method: 'POST', body: JSON.stringify({ title, content, category }) });
       updateFromFeed(result.feed);
       close();
     } catch (error) {

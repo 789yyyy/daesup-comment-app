@@ -55,6 +55,12 @@ function oneLine(value, max = 200) {
   return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+// 정원(참석 최대 인원). 0 또는 미지정 = 무제한
+function capNum(value) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 // ===== 비밀번호 해시 (scrypt + 랜덤 솔트) =====
 function hashPassword(password, salt) {
   return scryptSync(String(password), salt, 64).toString('hex');
@@ -229,6 +235,7 @@ function feedData(data, user) {
         category: p.category || '자유게시판',
         content: p.content || '',
         createdAt: p.createdAt,
+        edited: Boolean(p.editedAt),
         mine: p.authorId === uid,
         up: v.up, down: v.down, myVote: v.myVote
       };
@@ -273,16 +280,17 @@ function feedData(data, user) {
         allDay: Boolean(e.allDay),
         location: e.location || '',
         description: e.description || '',
+        edited: Boolean(e.editedAt),
         mine: e.authorId === uid
       };
       if (e.federation) {
         return {
           ...common,
           federation: true,
-          parts: (e.parts || []).map(p => ({ id: p.id, category: p.category, name: p.name || '', ...summarize(p.attendance) }))
+          parts: (e.parts || []).map(p => ({ id: p.id, category: p.category, name: p.name || '', capacity: capNum(p.capacity), ...summarize(p.attendance) }))
         };
       }
-      return { ...common, category: e.category || '기타', ...summarize(e.attendance) };
+      return { ...common, category: e.category || '기타', capacity: capNum(e.capacity), ...summarize(e.attendance) };
     });
 
   const staffOrAdmin = admin || user?.role === 'staff';
@@ -425,6 +433,22 @@ export default async (req) => {
       return json({ ok: true, feed: feedData(data, me) });
     }
 
+    if (req.method === 'POST' && action === 'edit-post') {
+      const post = data.posts.find(p => p.id === oneLine(body.id, 100) && p.status !== '숨김');
+      if (!post) return json({ error: '글을 찾을 수 없어요.' }, 404);
+      if (post.authorId !== me.id && !canModerate) return json({ error: '수정 권한이 없어요.' }, 403);
+      const content = cleanText(body.content, 5000);
+      if (!content) return json({ error: '내용을 입력해 주세요.' }, 400);
+      const category = POST_CATEGORIES.includes(body.category) ? body.category : post.category;
+      if (category === '공지사항' && !canModerate) return json({ error: '공지사항은 관리자·운영자만 쓸 수 있어요.' }, 403);
+      post.title = oneLine(body.title || '', 100);
+      post.content = content;
+      post.category = category;
+      post.editedAt = nowISO();
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
     if (req.method === 'POST' && action === 'comment') {
       const content = cleanText(body.content, 1000);
       const postId = oneLine(body.postId, 100);
@@ -461,6 +485,7 @@ export default async (req) => {
             id: makeId('part'),
             category: EVENT_CATEGORIES.includes(p.category) ? p.category : '기타',
             name: oneLine(p.name || '', 40),
+            capacity: capNum(p.capacity),
             attendance: {}
           }))
           .slice(0, 12);
@@ -468,8 +493,45 @@ export default async (req) => {
         data.events.push({ ...base, federation: true, parts });
       } else {
         const category = EVENT_CATEGORIES.includes(body.category) ? body.category : '기타';
-        data.events.push({ ...base, category, attendance: {} });
+        data.events.push({ ...base, category, capacity: capNum(body.capacity), attendance: {} });
       }
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
+    if (req.method === 'POST' && action === 'edit-event') {
+      const ev = data.events.find(e => e.id === oneLine(body.id, 100) && e.status !== '숨김');
+      if (!ev) return json({ error: '일정을 찾을 수 없어요.' }, 404);
+      if (ev.authorId !== me.id && !canModerate) return json({ error: '수정 권한이 없어요.' }, 403);
+      const title = oneLine(body.title || '', 100);
+      const start = oneLine(body.start || '', 40);
+      if (!title) return json({ error: '일정 제목을 입력해 주세요.' }, 400);
+      if (!start || Number.isNaN(new Date(start).getTime())) return json({ error: '시작 날짜/시간이 올바르지 않아요.' }, 400);
+      ev.title = title;
+      ev.start = start;
+      ev.allDay = Boolean(body.allDay);
+      ev.location = oneLine(body.location || '', 100);
+      ev.description = cleanText(body.description || '', 1000);
+      if (ev.federation) {
+        // 슬롯 id로 병합: 기존 id는 참석 보존, 새 슬롯은 빈 참석, 빠진 슬롯은 제거
+        const oldById = new Map((ev.parts || []).map(p => [p.id, p]));
+        const parts = (Array.isArray(body.parts) ? body.parts : []).map(p => {
+          const existing = p.id && oldById.get(p.id);
+          return {
+            id: existing ? existing.id : makeId('part'),
+            category: EVENT_CATEGORIES.includes(p.category) ? p.category : '기타',
+            name: oneLine(p.name || '', 40),
+            capacity: capNum(p.capacity),
+            attendance: existing ? (existing.attendance || {}) : {}
+          };
+        }).slice(0, 12);
+        if (!parts.length) return json({ error: '연방모드는 슬롯을 1개 이상 남겨 주세요.' }, 400);
+        ev.parts = parts;
+      } else {
+        ev.category = EVENT_CATEGORIES.includes(body.category) ? body.category : ev.category;
+        ev.capacity = capNum(body.capacity);
+      }
+      ev.editedAt = nowISO();
       await saveData(data);
       return json({ ok: true, feed: feedData(data, me) });
     }
@@ -484,14 +546,22 @@ export default async (req) => {
       const todayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
       if (String(ev.start).slice(0, 10) < todayKst) return json({ error: '지난 일정에는 참석할 수 없어요.' }, 400);
       let target;
+      let capacity = 0;
       if (ev.federation) {
         const part = (ev.parts || []).find(p => p.id === oneLine(body.partId, 100));
         if (!part) return json({ error: '참석할 항목을 찾을 수 없어요.' }, 404);
         part.attendance = part.attendance || {};
         target = part.attendance;
+        capacity = capNum(part.capacity);
       } else {
         ev.attendance = ev.attendance || {};
         target = ev.attendance;
+        capacity = capNum(ev.capacity);
+      }
+      // 정원 초과 차단: 새로 '참석'을 누르는 경우만 검사
+      if (status === 'yes' && target[me.id] !== 'yes' && capacity > 0) {
+        const yesCount = Object.values(target).filter(s => s === 'yes').length;
+        if (yesCount >= capacity) return json({ error: '참석 정원이 찼어요.' }, 400);
       }
       if (target[me.id] === status) delete target[me.id]; // 같은 버튼 → 취소
       else target[me.id] = status;

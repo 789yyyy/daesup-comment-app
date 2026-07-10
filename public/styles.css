@@ -1038,3 +1038,30 @@ html[data-theme="dark"] .part-row .part-name-input { background: #0f1a2b; color:
 .event-part-name { font-weight: 800; color: var(--text); }
 .event-part-att { color: var(--primary-dark); font-weight: 700; }
 html[data-theme="dark"] .event-part-att { color: #9ecbff; }
+
+/* 수정 버튼(중립 알약) + 연방 슬롯 정원 입력 */
+.edit-text {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: #eef4fb;
+  color: var(--primary-dark);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.edit-text:hover { background: #e0ebf7; }
+.comment .edit-text { margin-top: 8px; }
+.modal-footer .edit-text.del-small { margin-top: 0; padding: 6px 12px; font-size: 12px; }
+.part-cap-input {
+  width: 66px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 8px;
+  background: #fff;
+  color: var(--text);
+}
+html[data-theme="dark"] .edit-text { background: #20344f; color: #bcd6ff; border-color: var(--line); }
+html[data-theme="dark"] .part-cap-input { background: #0f1a2b; color: var(--text); border-color: var(--line); }
