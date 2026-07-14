@@ -1065,3 +1065,29 @@ html[data-theme="dark"] .event-part-att { color: #9ecbff; }
 }
 html[data-theme="dark"] .edit-text { background: #20344f; color: #bcd6ff; border-color: var(--line); }
 html[data-theme="dark"] .part-cap-input { background: #0f1a2b; color: var(--text); border-color: var(--line); }
+
+/* 랭킹 */
+.rank-list { display: grid; gap: 8px; }
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255,255,255,.5);
+  cursor: pointer;
+  transition: border-color .15s ease;
+}
+.rank-row:hover { border-color: var(--primary); }
+.rank-num { width: 34px; text-align: center; font-weight: 900; font-size: 18px; color: var(--muted); }
+.rank-name { flex: 1; font-weight: 800; color: var(--text); }
+.rank-count { font-weight: 900; color: var(--primary-dark); }
+.rank-row.top1 { background: linear-gradient(135deg, #fff7d6, #fff); border-color: #f0c14b; }
+.rank-row.top2 { background: linear-gradient(135deg, #eef1f5, #fff); border-color: #cfd8e3; }
+.rank-row.top3 { background: linear-gradient(135deg, #fbe9dc, #fff); border-color: #e6b58f; }
+#rankPeriod, #rankCategory { margin: 0; }
+html[data-theme="dark"] .rank-row { background: rgba(255,255,255,.04); }
+html[data-theme="dark"] .rank-row.top1 { background: rgba(240,193,75,.14); border-color: #b8912f; }
+html[data-theme="dark"] .rank-row.top2 { background: rgba(255,255,255,.08); border-color: #4a5a6e; }
+html[data-theme="dark"] .rank-row.top3 { background: rgba(200,120,70,.16); border-color: #9a6a49; }

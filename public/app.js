@@ -27,7 +27,9 @@ const state = {
   boardFilter: 'all',
   eventFilter: 'all',
   eventPeriod: 'all',
-  eventDate: ''
+  eventDate: '',
+  rankPeriod: 'total',
+  rankCategory: 'all'
 };
 
 const POST_CATEGORIES = ['공지사항', '자유게시판'];
@@ -155,6 +157,7 @@ function updateFromFeed(feed) {
   renderEventFilter();
   renderEvents();
   renderMembers();
+  renderRanking();
   renderAdmin();
 }
 
@@ -488,6 +491,86 @@ function openMemberDetail(member) {
     });
     body.append(form);
   }
+}
+
+// ===== 렌더링: 랭킹 =====
+function computeRanking(period, category) {
+  // period: 'total' | 'month', category: 'all' | 방탈출/크라임씬/보드게임
+  if (category === 'all') {
+    return state.members.map(m => ({ id: m.id, role: m.role, count: period === 'month' ? (m.month || 0) : (m.total || 0) }));
+  }
+  const curYm = ymd(new Date()).slice(0, 7);
+  const counts = {};
+  state.members.forEach(m => { counts[m.id] = 0; });
+  const add = (uid, start) => {
+    if (!(uid in counts)) return;
+    if (period === 'month' && String(start).slice(0, 7) !== curYm) return;
+    counts[uid] += 1;
+  };
+  state.events.forEach(e => {
+    if (e.federation) {
+      (e.parts || []).forEach(p => { if (p.category === category) (p.going || []).forEach(n => add(n, e.start)); });
+    } else if (e.category === category) {
+      (e.going || []).forEach(n => add(n, e.start));
+    }
+  });
+  return state.members.map(m => ({ id: m.id, role: m.role, count: counts[m.id] || 0 }));
+}
+
+function renderRanking() {
+  const host = $('#rankList');
+  if (!host) return;
+
+  // 기간 칩
+  const periodBox = $('#rankPeriod');
+  if (periodBox) {
+    periodBox.innerHTML = '';
+    [['total', '전체'], ['month', '이번 달']].forEach(([val, label]) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'filter-chip' + (state.rankPeriod === val ? ' active' : '');
+      chip.textContent = label;
+      chip.addEventListener('click', () => { state.rankPeriod = val; renderRanking(); });
+      periodBox.append(chip);
+    });
+  }
+  // 카테고리 칩
+  renderFilterChips($('#rankCategory'), ['방탈출', '크라임씬', '보드게임'], state.rankCategory, c => {
+    state.rankCategory = c; renderRanking();
+  });
+
+  const data = computeRanking(state.rankPeriod, state.rankCategory)
+    .filter(x => x.count > 0)
+    .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+
+  host.innerHTML = '';
+  if (!data.length) {
+    host.innerHTML = '<p class="help">아직 참여 기록이 없어요.</p>';
+    return;
+  }
+  let rank = 0;
+  let prev = null;
+  data.forEach((x, i) => {
+    if (x.count !== prev) { rank = i + 1; prev = x.count; }
+    const row = document.createElement('div');
+    row.className = 'rank-row' + (rank <= 3 ? ` top top${rank}` : '');
+    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}`;
+    const rk = document.createElement('span');
+    rk.className = 'rank-num';
+    rk.textContent = medal;
+    const nm = document.createElement('span');
+    nm.className = 'rank-name';
+    nm.textContent = x.id + (x.id === state.me?.id ? ' (나)' : '');
+    const cnt = document.createElement('span');
+    cnt.className = 'rank-count';
+    cnt.textContent = `${x.count}회`;
+    row.append(rk, nm, cnt);
+    row.addEventListener('click', () => {
+      const m = state.members.find(mm => mm.id === x.id);
+      if (m) openMemberDetail(m);
+    });
+    host.append(row);
+  });
 }
 
 // ===== 렌더링: 관리자 =====
@@ -1245,6 +1328,7 @@ function switchTab(tab) {
   $('#tab-board').classList.toggle('hidden', tab !== 'board');
   $('#tab-events').classList.toggle('hidden', tab !== 'events');
   $('#tab-members').classList.toggle('hidden', tab !== 'members');
+  $('#tab-ranking').classList.toggle('hidden', tab !== 'ranking');
   $('#tab-admin').classList.toggle('hidden', tab !== 'admin');
 }
 

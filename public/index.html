@@ -63,6 +63,7 @@
       <button class="tab-btn active" type="button" data-tab="board">📋 게시판</button>
       <button class="tab-btn" type="button" data-tab="events">📅 일정</button>
       <button class="tab-btn" type="button" data-tab="members">👥 멤버</button>
+      <button class="tab-btn" type="button" data-tab="ranking">🏆 랭킹</button>
       <button id="adminTabBtn" class="tab-btn hidden" type="button" data-tab="admin">🛡 승인관리</button>
     </nav>
 
@@ -112,6 +113,17 @@
         <h2>👻 유령멤버 <span id="ghostCount" class="member-count"></span></h2>
         <p class="help">이번 달 참여가 아직 없는 멤버예요.</p>
         <div id="ghostList" class="user-list"></div>
+      </div>
+    </section>
+
+    <!-- 랭킹 -->
+    <section id="tab-ranking" class="tab-panel hidden">
+      <div class="toolbar panel">
+        <div id="rankPeriod" class="filter-chips"></div>
+        <div id="rankCategory" class="filter-chips"></div>
+      </div>
+      <div class="panel">
+        <div id="rankList" class="rank-list"></div>
       </div>
     </section>
 
