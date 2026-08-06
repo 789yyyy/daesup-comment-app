@@ -103,6 +103,7 @@ h1 {
 .notice, .warning, .status {
   position: relative;
   z-index: 1;
+  white-space: pre-wrap;
   padding: 14px 16px;
   border-radius: 18px;
   border: 1px solid #cbe7f9;
@@ -343,7 +344,7 @@ h1 {
   background: #f4f9fd;
 }
 .modal-comment-meta { font-weight: 800; color: var(--text); font-size: 13px; }
-.modal-comment-text { margin: 6px 0 0; color: #2f4c65; line-height: 1.5; }
+.modal-comment-text { margin: 6px 0 0; color: #2f4c65; line-height: 1.5; white-space: pre-wrap; }
 .modal-comment-post { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
 .comment-form {

@@ -42,8 +42,20 @@ function clientIp(req, context) {
   return first || context?.ip || '';
 }
 
+// 닉네임·카테고리처럼 한 줄이어야 하는 값: 모든 공백을 한 칸으로 접는다.
 function cleanText(value, max = 1000) {
   return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+// 글 본문처럼 여러 줄이 의미 있는 값: 줄바꿈은 살리고 나머지 공백만 정리한다.
+function cleanMultiline(value, max = 1000) {
+  return String(value ?? '')
+    .replace(/\r\n?/g, '\n')            // CRLF·CR → LF로 통일
+    .replace(/[^\S\n]+/g, ' ')          // 줄바꿈이 아닌 공백(탭·전각공백 등)만 한 칸으로
+    .replace(/[ \t]*\n[ \t]*/g, '\n')   // 줄 끝·줄 앞에 남은 공백 제거
+    .replace(/\n{3,}/g, '\n\n')         // 빈 줄 도배 방지 (최대 한 줄까지만)
+    .trim()
+    .slice(0, max);
 }
 
 function compactKey(value) {
@@ -86,6 +98,26 @@ function defaultData() {
   };
 }
 
+// 예전 구글시트 동기화가 글에 붙여두던 개인정보(이메일·실명·전화번호 등).
+// 앱에서 한 번도 쓰지 않는 값이라 수집을 중단했고, 남아 있는 것도 읽는 즉시 지운다.
+const LEGACY_PRIVATE_KEYS = ['adminMeta'];
+
+function stripLegacyPrivateFields(data) {
+  let removed = 0;
+  for (const list of [data.posts, data.comments]) {
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      for (const key of LEGACY_PRIVATE_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(item, key)) {
+          delete item[key];
+          removed += 1;
+        }
+      }
+    }
+  }
+  return removed;
+}
+
 async function getData() {
   const store = getStore({ name: STORE_NAME, consistency: 'strong' });
   const data = await store.get(DATA_KEY, { type: 'json', consistency: 'strong' });
@@ -94,7 +126,7 @@ async function getData() {
     await store.setJSON(DATA_KEY, seed);
     return seed;
   }
-  return {
+  const merged = {
     ...seed,
     ...data,
     settings: { ...seed.settings, ...(data.settings || {}) },
@@ -106,6 +138,15 @@ async function getData() {
     },
     sync: { ...seed.sync, ...(data.sync || {}) }
   };
+
+  // 지울 게 있을 때만 저장 → 첫 요청에서 한 번 정리되고 이후로는 그냥 통과한다.
+  const removed = stripLegacyPrivateFields(merged);
+  if (removed > 0) {
+    await saveData(merged);
+    console.log(`[privacy] 저장돼 있던 개인정보 필드 ${removed}건을 삭제했습니다.`);
+  }
+
+  return merged;
 }
 
 async function saveData(data) {
@@ -226,14 +267,7 @@ const FIELD_ALIASES = {
     '구글폼닉네임', '폼닉네임', '제보자닉네임', '익명닉네임', '대숲닉네임'
   ],
   status: ['status', '상태', '공개여부', '게시여부', '승인', '공개', '관리자확인'],
-  createdAt: ['createdat', 'created_at', '작성일', '작성일시', '제출일', '제출시간', '타임스탬프', 'timestamp', '날짜', '일시', '시간'],
-  email: ['email', '이메일', '이메일주소', '메일', '메일주소', '구글계정', '구글이메일', '이메일을입력해주세요', '이메일주소를입력해주세요'],
-  realName: ['realname', 'name', '실명', '이름', '본명', '성함', '실제이름', '본인이름'],
-  phone: ['phone', 'tel', '전화번호', '휴대폰', '연락처', '핸드폰번호', '휴대폰번호', '전화'],
-  privateContact: ['비공개연락처', '관리자용연락처', '운영진확인용', '운영자확인용', '확인용정보', '비상연락처'],
-  account: ['아이디', '카톡아이디', '카카오톡아이디', '인스타아이디', '오픈채팅프로필', '오픈채팅이름'],
-  location: ['장소', '위치', '지역', '방문장소', '모임장소'],
-  adminMemo: ['관리자메모', '운영진메모', '메모', '비고']
+  createdAt: ['createdat', 'created_at', '작성일', '작성일시', '제출일', '제출시간', '타임스탬프', 'timestamp', '날짜', '일시', '시간']
 };
 
 function findValue(row, field) {
@@ -335,40 +369,14 @@ function normalizePost(input = {}) {
     createdAt,
     category: cleanText(input.category || '속마음', 30) || '속마음',
     nickname: cleanText(input.nickname || '익명', 30) || '익명',
-    content: cleanText(input.content, 2000),
+    content: cleanMultiline(input.content, 2000),
     status: normalizeStatus(input.status || '게시'),
     source: cleanText(input.source || 'manual', 40) || 'manual'
   };
 }
 
-
-function buildAdminMeta(row, { nickname = '', createdAt = '' } = {}) {
-  const meta = {
-    sheetRow: row.__rowNumber || '',
-    submittedAt: createdAt || parseMaybeDate(findValue(row, 'createdAt')) || '',
-    sheetNickname: cleanText(nickname || findValue(row, 'nickname') || '', 60)
-  };
-
-  const fields = [
-    ['email', '이메일'],
-    ['realName', '실명'],
-    ['phone', '전화번호'],
-    ['privateContact', '비공개 연락처'],
-    ['account', '계정/아이디'],
-    ['location', '장소/지역'],
-    ['adminMemo', '관리자 메모']
-  ];
-
-  for (const [field, label] of fields) {
-    const value = cleanText(findValue(row, field), field === 'adminMemo' ? 300 : 120);
-    if (value) meta[field] = { label, value };
-  }
-
-  return meta;
-}
-
 function normalizeSheetPost(row) {
-  const content = cleanText(findValue(row, 'content'), 2000);
+  const content = cleanMultiline(findValue(row, 'content'), 2000);
   if (!content) return null;
   const rowNumber = Number(row.__rowNumber || 0) || 0;
   const createdAt = parseMaybeDate(findValue(row, 'createdAt')) || nowISO();
@@ -383,8 +391,7 @@ function normalizeSheetPost(row) {
     nickname,
     content,
     status,
-    source: 'google-sheet',
-    adminMeta: buildAdminMeta(row, { nickname, createdAt })
+    source: 'google-sheet'
   };
 }
 
@@ -676,7 +683,7 @@ export default async (req, context) => {
         ...data.settings,
         appTitle: cleanText(body.appTitle || data.settings.appTitle, 60),
         appSubtitle: cleanText(body.appSubtitle || data.settings.appSubtitle, 120),
-        notice: cleanText(body.notice || data.settings.notice, 200)
+        notice: cleanMultiline(body.notice || data.settings.notice, 200)
       };
       await saveData(data);
       return json({ ok: true, settings: data.settings, feed: publicData(data, { admin: true, viewerHash }) });
