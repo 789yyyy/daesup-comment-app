@@ -190,6 +190,12 @@ function commentsFor(postId) {
     .sort((a, b) => timeValue(a.createdAt) - timeValue(b.createdAt));
 }
 
+function eventCommentsFor(eventId) {
+  return state.comments
+    .filter(c => c.eventId === eventId)
+    .sort((a, b) => timeValue(a.createdAt) - timeValue(b.createdAt));
+}
+
 const ROLE_LABELS = { admin: '관리자', staff: '운영자', member: '일반회원', user: '일반회원' };
 function roleLabel(r) { return ROLE_LABELS[r] || '일반회원'; }
 
@@ -198,46 +204,48 @@ function canModerate(item) {
 }
 
 // ===== 투표 =====
-async function vote(kind, id, dir) {
+async function vote(kind, id, dir, onChange) {
   try {
     const action = kind === 'post' ? 'vote-post' : 'vote-comment';
     const payload = kind === 'post' ? { postId: id, dir } : { commentId: id, dir };
     const result = await api(action, { method: 'POST', body: JSON.stringify(payload) });
     updateFromFeed(result.feed);
+    onChange?.();
   } catch (error) {
     alert(error.message);
   }
 }
-function buildVoteWidget(kind, item) {
+function buildVoteWidget(kind, item, onChange) {
   const wrap = document.createElement('div');
   wrap.className = 'vote-widget';
   const up = document.createElement('button');
   up.type = 'button';
   up.className = 'vote-btn up' + (item.myVote === 'up' ? ' active' : '');
   up.textContent = `👍 ${item.up || 0}`;
-  up.addEventListener('click', () => vote(kind, item.id, 'up'));
+  up.addEventListener('click', () => vote(kind, item.id, 'up', onChange));
   const down = document.createElement('button');
   down.type = 'button';
   down.className = 'vote-btn down' + (item.myVote === 'down' ? ' active' : '');
   down.textContent = `👎 ${item.down || 0}`;
-  down.addEventListener('click', () => vote(kind, item.id, 'down'));
+  down.addEventListener('click', () => vote(kind, item.id, 'down', onChange));
   wrap.append(up, down);
   return wrap;
 }
 
 // ===== 삭제 =====
-async function deleteItem(kind, id) {
+async function deleteItem(kind, id, onChange) {
   if (!confirm('삭제할까요?')) return;
   try {
     const result = await api(`delete-${kind}`, { method: 'POST', body: JSON.stringify({ id }) });
     updateFromFeed(result.feed);
+    onChange?.();
   } catch (error) {
     alert(error.message);
   }
 }
 
 // ===== 렌더링: 댓글 =====
-function renderComment(comment, box) {
+function renderComment(comment, box, onChange) {
   const wrap = document.createElement('div');
   wrap.className = 'comment';
 
@@ -248,14 +256,14 @@ function renderComment(comment, box) {
   const meta = document.createElement('small');
   meta.textContent = formatDate(comment.createdAt);
   wrap.append(author, text, meta);
-  wrap.append(buildVoteWidget('comment', comment));
+  wrap.append(buildVoteWidget('comment', comment, onChange));
 
   if (canModerate(comment)) {
     const del = document.createElement('button');
     del.className = 'danger-text';
     del.type = 'button';
     del.textContent = '삭제';
-    del.addEventListener('click', () => deleteItem('comment', comment.id));
+    del.addEventListener('click', () => deleteItem('comment', comment.id, onChange));
     wrap.append(del);
   }
   box.append(wrap);
@@ -722,7 +730,7 @@ function categoryBadge(cat) {
   return span;
 }
 
-const EVENT_PERIODS = [['all', '전체'], ['upcoming', '다가오는'], ['past', '지난']];
+const EVENT_PERIODS = [['all', '전체'], ['upcoming', '다가오는'], ['past', '지난'], ['open', '모집중'], ['closed', '마감']];
 function renderEventPeriod() {
   const c = $('#eventPeriod');
   if (!c) return;
@@ -838,6 +846,7 @@ function renderCalendar() {
       const more = document.createElement('div');
       more.className = 'cal-more';
       more.textContent = `+${evs.length - 3}`;
+      more.addEventListener('click', e => { e.stopPropagation(); openDayEvents(key, evs); });
       cell.append(more);
     }
     cell.addEventListener('click', () => openEventModal(key));
@@ -868,6 +877,10 @@ function listFilteredEvents() {
     evs = evs.filter(e => eventDateKey(e.start) >= today);
   } else if (state.eventPeriod === 'past') {
     evs = evs.filter(e => eventDateKey(e.start) < today);
+  } else if (state.eventPeriod === 'open') {
+    evs = evs.filter(e => !e.closed);
+  } else if (state.eventPeriod === 'closed') {
+    evs = evs.filter(e => e.closed);
   }
   return evs;
 }
@@ -899,6 +912,7 @@ function renderEventList() {
     t.className = 'event-title';
     t.textContent = ev.title;
     titleRow.append(ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category), t);
+    if (ev.closed) titleRow.append(makeBadge('🔒 마감', '#6c8196'));
     const meta = document.createElement('div');
     meta.className = 'event-meta';
     meta.textContent = [ev.location, `🙂 ${ev.author}`].filter(Boolean).join(' · ');
@@ -971,7 +985,7 @@ async function doRsvp(eventId, status, partId) {
 }
 
 // 모달을 다시 만들지 않고, 이 참석 박스만 제자리에서 갱신
-function buildRsvpBox(ev, part, past) {
+function buildRsvpBox(ev, part, lockReason) {
   const box = document.createElement('div');
   box.className = 'rsvp-box';
 
@@ -982,10 +996,10 @@ function buildRsvpBox(ev, part, past) {
     const cap = target.capacity || 0;
     const full = cap > 0 && target.going.length >= cap;
 
-    if (past) {
+    if (lockReason) {
       const note = document.createElement('p');
       note.className = 'help';
-      note.textContent = '지난 일정이라 참석 변경은 할 수 없어요.';
+      note.textContent = lockReason;
       box.append(note);
     } else {
       const btns = document.createElement('div');
@@ -1035,11 +1049,102 @@ function buildRsvpBox(ev, part, past) {
   return box;
 }
 
+// 달력에서 '+N' 클릭 시: 그 날의 일정 전체를 목록으로 보여주는 팝업
+function openDayEvents(dateKey, evs) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dow = '일월화수목금토'[new Date(y, m - 1, d).getDay()];
+  const { body, close } = createModal(`${m}월 ${d}일 (${dow}) 일정 ${evs.length}건`);
+
+  const list = document.createElement('div');
+  list.className = 'day-event-list';
+  evs.forEach(ev => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'day-event-row';
+    row.style.borderLeftColor = ev.federation ? FED_COLOR : categoryColor(ev.category);
+
+    const time = document.createElement('span');
+    time.className = 'day-event-time';
+    time.textContent = ev.allDay ? '종일' : (eventTimeLabel(ev) || '');
+
+    const title = document.createElement('span');
+    title.className = 'day-event-title';
+    title.textContent = ev.title;
+
+    row.append(time, ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category), title);
+    if (ev.closed) row.append(makeBadge('🔒 마감', '#6c8196'));
+    row.addEventListener('click', () => { close(); openEventDetail(ev); });
+    list.append(row);
+  });
+  body.append(list);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'secondary-btn close-btn';
+  closeBtn.type = 'button';
+  closeBtn.textContent = '닫기';
+  closeBtn.addEventListener('click', close);
+  const footer = document.createElement('div');
+  footer.className = 'modal-footer';
+  footer.append(closeBtn);
+  body.append(footer);
+}
+
+// 일정 상세 모달 안의 댓글 영역 (게시글 댓글 인프라 재사용)
+function buildEventComments(ev) {
+  const wrap = document.createElement('div');
+  wrap.className = 'event-comments';
+  const heading = document.createElement('h4');
+  heading.className = 'event-comments-title';
+  const list = document.createElement('div');
+  list.className = 'comments modal-comments';
+  wrap.append(heading, list);
+
+  const render = () => {
+    const items = eventCommentsFor(ev.id);
+    heading.textContent = items.length ? `💬 댓글 ${items.length}` : '💬 댓글';
+    list.innerHTML = '';
+    items.forEach(c => renderComment(c, list, render));
+  };
+  render();
+
+  const form = document.createElement('form');
+  form.className = 'comment-form';
+  const input = document.createElement('input');
+  input.name = 'content';
+  input.type = 'text';
+  input.placeholder = '댓글 달기';
+  input.maxLength = 1000;
+  input.required = true;
+  const btn = document.createElement('button');
+  btn.type = 'submit';
+  btn.textContent = '등록';
+  form.append(input, btn);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const content = input.value.trim();
+    if (!content) return;
+    try {
+      btn.disabled = true;
+      const result = await api('event-comment', { method: 'POST', body: JSON.stringify({ eventId: ev.id, content }) });
+      updateFromFeed(result.feed);
+      input.value = '';
+      render();
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  wrap.append(form);
+  return wrap;
+}
+
 function openEventDetail(ev) {
   const { body, close } = createModal(ev.title || '일정');
   const badgeRow = document.createElement('div');
   badgeRow.className = 'detail-badge';
   badgeRow.append(ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category));
+  if (ev.closed) badgeRow.append(makeBadge('🔒 마감', '#6c8196'));
   body.append(badgeRow);
   const add = (label, val) => {
     if (!val) return;
@@ -1062,6 +1167,9 @@ function openEventDetail(ev) {
 
   // ---- 참석 여부 ----
   const past = eventDateKey(ev.start) < ymd(new Date());
+  const lockReason = ev.closed
+    ? '작성자가 참석을 마감했어요.'
+    : (past ? '지난 일정이라 참석 변경은 할 수 없어요.' : '');
   if (ev.federation) {
     (ev.parts || []).forEach(part => {
       const block = document.createElement('div');
@@ -1075,16 +1183,37 @@ function openEventDetail(ev) {
         nm.textContent = part.name;
         head.append(nm);
       }
-      block.append(head, buildRsvpBox(ev, part, past));
+      block.append(head, buildRsvpBox(ev, part, lockReason));
       body.append(block);
     });
   } else {
-    body.append(buildRsvpBox(ev, null, past));
+    body.append(buildRsvpBox(ev, null, lockReason));
   }
+
+  // ---- 댓글 ----
+  body.append(buildEventComments(ev));
 
   const footer = document.createElement('div');
   footer.className = 'modal-footer';
   if (canModerate(ev)) {
+    const closeToggle = document.createElement('button');
+    closeToggle.className = 'secondary-btn del-small';
+    closeToggle.type = 'button';
+    closeToggle.textContent = ev.closed ? '🔓 마감 해제' : '🔒 참석 마감';
+    closeToggle.addEventListener('click', async () => {
+      try {
+        closeToggle.disabled = true;
+        const result = await api('close-event', { method: 'POST', body: JSON.stringify({ id: ev.id, closed: !ev.closed }) });
+        updateFromFeed(result.feed);
+        const fresh = state.events.find(e => e.id === ev.id);
+        close();
+        if (fresh) openEventDetail(fresh);
+      } catch (error) {
+        alert(error.message);
+        closeToggle.disabled = false;
+      }
+    });
+    footer.append(closeToggle);
     const edit = document.createElement('button');
     edit.className = 'edit-text del-small';
     edit.type = 'button';
@@ -1401,7 +1530,7 @@ function bindGlobal() {
   });
 
   $('#logoutBtn').addEventListener('click', doLogout);
-  $('#writeBtn').addEventListener('click', openWriteModal);
+  $('#writeBtn').addEventListener('click', () => openWriteModal());
   $('#refreshBtn').addEventListener('click', loadFeed);
   $$('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 

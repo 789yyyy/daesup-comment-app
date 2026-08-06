@@ -241,14 +241,16 @@ function feedData(data, user) {
       };
     });
   const visibleIds = new Set(posts.map(p => p.id));
+  const visibleEventIds = new Set(data.events.filter(e => e.status !== '숨김').map(e => e.id));
   const comments = data.comments
-    .filter(c => c.status !== '숨김' && visibleIds.has(c.postId))
+    .filter(c => c.status !== '숨김' && (visibleIds.has(c.postId) || visibleEventIds.has(c.eventId)))
     .sort((a, b) => timeValue(a.createdAt) - timeValue(b.createdAt))
     .map(c => {
       const v = tallyVotes(data.votes.comment, c.id, uid);
       return {
         id: c.id,
         postId: c.postId,
+        eventId: c.eventId,
         authorId: c.authorId,
         author: nameOf(c.authorId),
         content: c.content || '',
@@ -281,6 +283,7 @@ function feedData(data, user) {
         location: e.location || '',
         description: e.description || '',
         edited: Boolean(e.editedAt),
+        closed: Boolean(e.closed),
         mine: e.authorId === uid
       };
       if (e.federation) {
@@ -463,6 +466,20 @@ export default async (req) => {
       return json({ ok: true, feed: feedData(data, me) });
     }
 
+    if (req.method === 'POST' && action === 'event-comment') {
+      const content = cleanText(body.content, 1000);
+      const eventId = oneLine(body.eventId, 100);
+      if (!content) return json({ error: '댓글 내용을 입력해 주세요.' }, 400);
+      const target = data.events.find(e => e.id === eventId && e.status !== '숨김');
+      if (!target) return json({ error: '일정을 찾을 수 없어요.' }, 404);
+      data.comments.push({
+        id: makeId('comment'), eventId, authorId: me.id, content,
+        createdAt: nowISO(), status: '게시'
+      });
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
     // ----- 일정 -----
     if (req.method === 'POST' && action === 'event') {
       const title = oneLine(body.title || '', 100);
@@ -536,6 +553,16 @@ export default async (req) => {
       return json({ ok: true, feed: feedData(data, me) });
     }
 
+    // ----- 참석 마감/해제: 작성자 본인 또는 관리자 -----
+    if (req.method === 'POST' && action === 'close-event') {
+      const ev = data.events.find(e => e.id === oneLine(body.id, 100) && e.status !== '숨김');
+      if (!ev) return json({ error: '일정을 찾을 수 없어요.' }, 404);
+      if (ev.authorId !== me.id && !canModerate) return json({ error: '마감 권한이 없어요.' }, 403);
+      ev.closed = Boolean(body.closed);
+      await saveData(data);
+      return json({ ok: true, feed: feedData(data, me) });
+    }
+
     // ----- 참석 여부(RSVP) -----
     if (req.method === 'POST' && action === 'rsvp') {
       const id = oneLine(body.eventId, 100);
@@ -545,6 +572,7 @@ export default async (req) => {
       if (!ev) return json({ error: '일정을 찾을 수 없어요.' }, 404);
       const todayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
       if (String(ev.start).slice(0, 10) < todayKst) return json({ error: '지난 일정에는 참석할 수 없어요.' }, 400);
+      if (ev.closed) return json({ error: '마감된 일정이라 참석할 수 없어요.' }, 400);
       let target;
       let capacity = 0;
       if (ev.federation) {

@@ -843,6 +843,66 @@ html[data-theme="dark"] .rsvp-btn { background: #0f1a2b; color: var(--muted); bo
   font-weight: 700;
   line-height: 1.5;
 }
+.event-comments {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.event-comments-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.event-comments .modal-comments { margin: 8px 0; }
+.event-comments .comment-form {
+  display: block;
+  margin-top: 10px;
+}
+.event-comments .comment-form input {
+  display: block;
+  width: 100%;
+}
+.event-comments .comment-form button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.day-event-list {
+  display: grid;
+  gap: 8px;
+}
+.day-event-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--muted);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.day-event-row:hover { background: rgba(43, 124, 255, 0.08); }
+.day-event-time {
+  flex: 0 0 auto;
+  min-width: 40px;
+  font-weight: 800;
+  color: var(--muted);
+  font-size: 13px;
+}
+.day-event-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
 .modal-footer {
   display: flex;
   align-items: center;
