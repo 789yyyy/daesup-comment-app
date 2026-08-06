@@ -849,7 +849,7 @@ function renderCalendar() {
       more.addEventListener('click', e => { e.stopPropagation(); openDayEvents(key, evs); });
       cell.append(more);
     }
-    cell.addEventListener('click', () => openEventModal(key));
+    cell.addEventListener('click', () => openDayEvents(key, evs));
     grid.append(cell);
   }
   host.append(grid);
@@ -1055,29 +1055,41 @@ function openDayEvents(dateKey, evs) {
   const dow = '일월화수목금토'[new Date(y, m - 1, d).getDay()];
   const { body, close } = createModal(`${m}월 ${d}일 (${dow}) 일정 ${evs.length}건`);
 
-  const list = document.createElement('div');
-  list.className = 'day-event-list';
-  evs.forEach(ev => {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'day-event-row';
-    row.style.borderLeftColor = ev.federation ? FED_COLOR : categoryColor(ev.category);
+  if (!evs.length) {
+    const empty = document.createElement('p');
+    empty.className = 'help';
+    empty.textContent = '이 날은 등록된 일정이 없어요.';
+    body.append(empty);
+  } else {
+    const list = document.createElement('div');
+    list.className = 'day-event-list';
+    evs.forEach(ev => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'day-event-row';
+      row.style.borderLeftColor = ev.federation ? FED_COLOR : categoryColor(ev.category);
 
-    const time = document.createElement('span');
-    time.className = 'day-event-time';
-    time.textContent = ev.allDay ? '종일' : (eventTimeLabel(ev) || '');
+      const time = document.createElement('span');
+      time.className = 'day-event-time';
+      time.textContent = ev.allDay ? '종일' : (eventTimeLabel(ev) || '');
 
-    const title = document.createElement('span');
-    title.className = 'day-event-title';
-    title.textContent = ev.title;
+      const title = document.createElement('span');
+      title.className = 'day-event-title';
+      title.textContent = ev.title;
 
-    row.append(time, ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category), title);
-    if (ev.closed) row.append(makeBadge('🔒 마감', '#6c8196'));
-    row.addEventListener('click', () => { close(); openEventDetail(ev); });
-    list.append(row);
-  });
-  body.append(list);
+      row.append(time, ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category), title);
+      if (ev.closed) row.append(makeBadge('🔒 마감', '#6c8196'));
+      row.addEventListener('click', () => { close(); openEventDetail(ev); });
+      list.append(row);
+    });
+    body.append(list);
+  }
 
+  const addBtn = document.createElement('button');
+  addBtn.className = 'primary-btn';
+  addBtn.type = 'button';
+  addBtn.textContent = '+ 이 날에 일정 추가';
+  addBtn.addEventListener('click', () => { close(); openEventModal(dateKey); });
   const closeBtn = document.createElement('button');
   closeBtn.className = 'secondary-btn close-btn';
   closeBtn.type = 'button';
@@ -1085,7 +1097,7 @@ function openDayEvents(dateKey, evs) {
   closeBtn.addEventListener('click', close);
   const footer = document.createElement('div');
   footer.className = 'modal-footer';
-  footer.append(closeBtn);
+  footer.append(addBtn, closeBtn);
   body.append(footer);
 }
 
