@@ -94,7 +94,7 @@ function enterApp(me) {
   state.me = me;
   $('#authScreen').classList.add('hidden');
   $('#appScreen').classList.remove('hidden');
-  $('#meName').textContent = `${me.id} · ${roleLabel(me.role)}`;
+  $('#meName').textContent = me.id;
   $('#adminTabBtn').classList.toggle('hidden', me.role !== 'admin' && me.role !== 'staff');
   loadFeed();
 }
@@ -505,6 +505,86 @@ function openMemberDetail(member) {
       setMemberCount(member.id, Number(input.value));
     });
     body.append(form);
+  }
+}
+
+// ===== 내 정보 팝업 (오른쪽 상단 아이디 클릭) =====
+function openMyProfile() {
+  const me = state.me;
+  if (!me) return;
+  const mine = state.members.find(m => m.id === me.id);
+  const total = mine?.total || 0;
+  const month = mine?.month || 0;
+
+  const { body, close } = createModal(me.id);
+
+  const roleRow = document.createElement('div');
+  roleRow.className = 'detail-badge';
+  roleRow.append(makeBadge(roleLabel(me.role), '#6c8196'));
+  body.append(roleRow);
+
+  // 참여 통계 (총 / 이번 달)
+  const stats = document.createElement('div');
+  stats.className = 'profile-stats';
+  const tile = (label, value) => {
+    const t = document.createElement('div');
+    t.className = 'profile-stat';
+    const v = document.createElement('span');
+    v.className = 'profile-stat-num';
+    v.textContent = `${value}회`;
+    const l = document.createElement('span');
+    l.className = 'profile-stat-label';
+    l.textContent = label;
+    t.append(v, l);
+    return t;
+  };
+  stats.append(tile('총 참여', total), tile('이번 달', month));
+  body.append(stats);
+
+  // 내가 참석(✅) 눌러놓은 다가오는 일정
+  const heading = document.createElement('h4');
+  heading.className = 'event-comments-title';
+  heading.textContent = '✅ 참석 예정인 일정';
+  body.append(heading);
+
+  const todayKey = ymd(new Date());
+  const attending = [];
+  state.events.forEach(ev => {
+    if (eventDateKey(ev.start) < todayKey) return; // 다가오는 일정만
+    if (ev.federation) {
+      (ev.parts || []).forEach(p => { if (p.myRsvp === 'yes') attending.push({ ev, part: p }); });
+    } else if (ev.myRsvp === 'yes') {
+      attending.push({ ev, part: null });
+    }
+  });
+  attending.sort((a, b) => timeValue(a.ev.start) - timeValue(b.ev.start));
+
+  if (!attending.length) {
+    const empty = document.createElement('p');
+    empty.className = 'help';
+    empty.textContent = '참석 예정인 다가오는 일정이 없어요.';
+    body.append(empty);
+  } else {
+    const list = document.createElement('div');
+    list.className = 'day-event-list';
+    attending.forEach(({ ev, part }) => {
+      const cat = part ? part.category : ev.category;
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'day-event-row';
+      row.style.borderLeftColor = ev.federation ? FED_COLOR : categoryColor(cat);
+      const when = document.createElement('span');
+      when.className = 'day-event-time';
+      when.textContent = eventWhenLabel(ev);
+      const title = document.createElement('span');
+      title.className = 'day-event-title';
+      title.textContent = ev.title + (part && part.name ? ` · ${part.name}` : '');
+      row.append(when, categoryBadge(cat), title);
+      if (ev.closed) row.append(makeBadge('🔒 마감', '#6c8196'));
+      row.addEventListener('click', () => { close(); openEventDetail(ev); });
+      list.append(row);
+    });
+    body.append(list);
   }
 }
 
@@ -1567,6 +1647,7 @@ function bindGlobal() {
     }
   });
 
+  $('#meName').addEventListener('click', openMyProfile);
   $('#logoutBtn').addEventListener('click', doLogout);
   $('#writeBtn').addEventListener('click', () => openWriteModal());
   $('#refreshBtn').addEventListener('click', loadFeed);
