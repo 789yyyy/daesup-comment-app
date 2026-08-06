@@ -27,6 +27,7 @@ const state = {
   boardFilter: 'all',
   eventFilter: 'all',
   eventPeriod: 'all',
+  eventStatus: 'all',
   eventDate: '',
   rankPeriod: 'total',
   rankCategory: 'all'
@@ -738,24 +739,42 @@ function categoryBadge(cat) {
   return span;
 }
 
-const EVENT_PERIODS = [['all', '전체'], ['upcoming', '다가오는'], ['past', '지난'], ['open', '모집중'], ['closed', '마감']];
+// 기간(날짜 기준)과 상태(마감 여부)는 서로 독립된 필터 → 각 그룹에서 하나씩 골라 AND로 조합
+const EVENT_PERIODS = [['all', '전체'], ['upcoming', '다가오는'], ['past', '지난']];
+const EVENT_STATUSES = [['all', '전체'], ['open', '모집중'], ['closed', '마감']];
 function renderEventPeriod() {
   const c = $('#eventPeriod');
-  if (!c) return;
-  c.innerHTML = '';
-  EVENT_PERIODS.forEach(([val, label]) => {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'filter-chip' + (!state.eventDate && state.eventPeriod === val ? ' active' : '');
-    chip.textContent = label;
-    chip.addEventListener('click', () => {
-      state.eventPeriod = val;
-      state.eventDate = '';
-      const inp = $('#eventDateInput'); if (inp) inp.value = '';
-      renderEvents();
+  if (c) {
+    c.innerHTML = '';
+    EVENT_PERIODS.forEach(([val, label]) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'filter-chip' + (!state.eventDate && state.eventPeriod === val ? ' active' : '');
+      chip.textContent = label;
+      chip.addEventListener('click', () => {
+        state.eventPeriod = val;
+        state.eventDate = '';
+        const inp = $('#eventDateInput'); if (inp) inp.value = '';
+        renderEvents();
+      });
+      c.append(chip);
     });
-    c.append(chip);
-  });
+  }
+  const s = $('#eventStatus');
+  if (s) {
+    s.innerHTML = '';
+    EVENT_STATUSES.forEach(([val, label]) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'filter-chip' + (state.eventStatus === val ? ' active' : '');
+      chip.textContent = label;
+      chip.addEventListener('click', () => {
+        state.eventStatus = val;
+        renderEvents();
+      });
+      s.append(chip);
+    });
+  }
 }
 
 function renderEvents() {
@@ -885,11 +904,10 @@ function listFilteredEvents() {
     evs = evs.filter(e => eventDateKey(e.start) >= today);
   } else if (state.eventPeriod === 'past') {
     evs = evs.filter(e => eventDateKey(e.start) < today);
-  } else if (state.eventPeriod === 'open') {
-    evs = evs.filter(e => !e.closed);
-  } else if (state.eventPeriod === 'closed') {
-    evs = evs.filter(e => e.closed);
   }
+  // 상태(마감 여부) 필터는 기간과 독립적으로 AND 적용
+  if (state.eventStatus === 'open') evs = evs.filter(e => !e.closed);
+  else if (state.eventStatus === 'closed') evs = evs.filter(e => e.closed);
   return evs;
 }
 
