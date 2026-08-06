@@ -1181,7 +1181,8 @@ function openDayEvents(dateKey, evs) {
 
       const title = document.createElement('span');
       title.className = 'day-event-title';
-      title.textContent = ev.title;
+      title.textContent = ev.title.length > 15 ? ev.title.slice(0, 15) + '...' : ev.title;
+      title.title = ev.title; // 전체 제목은 툴팁으로
 
       row.append(time, ev.federation ? makeBadge('🔗 연방', FED_COLOR) : categoryBadge(ev.category), title);
       if (ev.closed) row.append(makeBadge('🔒 마감', '#6c8196'));
