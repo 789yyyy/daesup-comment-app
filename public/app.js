@@ -1600,30 +1600,13 @@ const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 window.addEventListener('beforeinstallprompt', event => {
+  // 설치 버튼은 노출하지 않음. 안드로이드 기본 설치 배너만 억제.
   event.preventDefault();
   deferredInstallPrompt = event;
-  $('#installBtn')?.classList.remove('hidden');
 });
-window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt = null;
-  $('#installBtn')?.classList.add('hidden');
-});
+// '앱 설치' 버튼은 프론트에서 항상 숨김 (버튼을 노출시키지 않음)
 function setupInstall() {
-  const btn = $('#installBtn');
-  if (!btn || isStandalone()) return;
-  if (isIos()) btn.classList.remove('hidden');
-  btn.addEventListener('click', async () => {
-    if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      btn.classList.add('hidden');
-    } else if (isIos()) {
-      alert('아이폰: 하단 공유 버튼(⬆️) → "홈 화면에 추가"를 누르면 앱처럼 설치돼요.');
-    } else {
-      alert('브라우저 메뉴에서 "앱 설치" 또는 "홈 화면에 추가"를 선택하면 돼요.');
-    }
-  });
+  $('#installBtn')?.classList.add('hidden');
 }
 
 // ===== 이벤트 바인딩 =====
