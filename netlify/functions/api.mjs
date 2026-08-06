@@ -9,11 +9,22 @@ const EVENT_CATEGORIES = ['방탈출', '크라임씬', '보드게임', '기타']
 const COUNTED_EVENT_CATEGORIES = new Set(['방탈출', '크라임씬', '보드게임']); // 참여 카운트 대상(기타 제외)
 const POST_CATEGORIES = ['공지사항', '자유게시판'];
 
-// 사용자의 실제 이벤트 참석 총합(카운트 대상 카테고리, RSVP yes). 연방은 슬롯별 합산.
+// 지난 일정에도 참석(RSVP)을 허용할지. 과거 일정 백필용으로 임시 true.
+// 백필이 끝나면 false로 바꾸면 다시 지난 일정 참석이 막힙니다.
+const ALLOW_PAST_RSVP = true;
+
+// KST 기준 오늘 날짜(YYYY-MM-DD). 이 날짜 이전(지난) 일정만 참여로 집계.
+function kstToday() {
+  return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+}
+
+// 사용자의 실제 이벤트 참석 총합(카운트 대상 카테고리, RSVP yes, 지난 일정만). 연방은 슬롯별 합산.
 function actualEventCount(data, userId) {
+  const todayKst = kstToday();
   let n = 0;
   for (const e of data.events) {
     if (e.status === '숨김') continue;
+    if (String(e.start).slice(0, 10) >= todayKst) continue; // 오늘·미래 일정 제외
     if (e.federation) {
       for (const p of e.parts || []) {
         if (COUNTED_EVENT_CATEGORIES.has(p.category) && (p.attendance || {})[userId] === 'yes') n += 1;
@@ -298,10 +309,12 @@ function feedData(data, user) {
 
   const staffOrAdmin = admin || user?.role === 'staff';
   const roleOrder = { admin: 0, staff: 1 };
-  // 참여 = 일정에 참석(RSVP 'yes')한 횟수. 이번 달(KST 기준)/전체
+  // 참여 = 지난 일정에 참석(RSVP 'yes')한 횟수. 이번 달(KST 기준)/전체
   const kstNow = new Date(Date.now() + 9 * 3600000);
   const curYm = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
-  const visibleEvents = data.events.filter(e => e.status !== '숨김');
+  const todayKst = kstNow.toISOString().slice(0, 10);
+  // 오늘·미래 일정은 아직 '참석 예정'이라 집계 제외, 지난 일정만 카운트
+  const visibleEvents = data.events.filter(e => e.status !== '숨김' && String(e.start).slice(0, 10) < todayKst);
   const participation = user => {
     let actual = 0;
     let month = 0;
@@ -571,7 +584,7 @@ export default async (req) => {
       const ev = data.events.find(e => e.id === id && e.status !== '숨김');
       if (!ev) return json({ error: '일정을 찾을 수 없어요.' }, 404);
       const todayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-      if (String(ev.start).slice(0, 10) < todayKst) return json({ error: '지난 일정에는 참석할 수 없어요.' }, 400);
+      if (!ALLOW_PAST_RSVP && String(ev.start).slice(0, 10) < todayKst) return json({ error: '지난 일정에는 참석할 수 없어요.' }, 400);
       if (ev.closed) return json({ error: '마감된 일정이라 참석할 수 없어요.' }, 400);
       let target;
       let capacity = 0;

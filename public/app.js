@@ -32,6 +32,10 @@ const state = {
   rankCategory: 'all'
 };
 
+// 지난 일정에도 참석(RSVP)을 허용할지. 과거 일정 백필용으로 임시 true.
+// 백필이 끝나면 false로 바꾸면 지난 일정 참석 버튼이 다시 잠깁니다. (api.mjs의 같은 플래그도 함께 변경)
+const ALLOW_PAST_RSVP = true;
+
 const POST_CATEGORIES = ['공지사항', '자유게시판'];
 const POST_CATEGORY_COLORS = { '공지사항': '#d94141', '자유게시판': '#2b7cff' };
 function postCategoryColor(cat) {
@@ -413,8 +417,10 @@ async function setMemberCount(userId, total) {
 
 function openMemberDetail(member) {
   const { body } = createModal(`${member.id} · ${roleLabel(member.role)}`);
+  const todayKey = ymd(new Date());
   const attended = [];
   state.events.forEach(e => {
+    if (eventDateKey(e.start) >= todayKey) return; // 지난 일정만 참여 내역에 포함
     if (e.federation) {
       (e.parts || []).forEach(p => {
         if (COUNTED_CATEGORIES.has(p.category) && (p.going || []).includes(member.id)) attended.push({ category: p.category, start: e.start });
@@ -507,11 +513,13 @@ function computeRanking(period, category) {
   if (category === 'all') {
     return state.members.map(m => ({ id: m.id, role: m.role, count: period === 'month' ? (m.month || 0) : (m.total || 0) }));
   }
-  const curYm = ymd(new Date()).slice(0, 7);
+  const todayKey = ymd(new Date());
+  const curYm = todayKey.slice(0, 7);
   const counts = {};
   state.members.forEach(m => { counts[m.id] = 0; });
   const add = (uid, start) => {
     if (!(uid in counts)) return;
+    if (eventDateKey(start) >= todayKey) return; // 오늘·미래 일정 제외 (지난 일정만)
     if (period === 'month' && String(start).slice(0, 7) !== curYm) return;
     counts[uid] += 1;
   };
@@ -1181,7 +1189,7 @@ function openEventDetail(ev) {
   const past = eventDateKey(ev.start) < ymd(new Date());
   const lockReason = ev.closed
     ? '작성자가 참석을 마감했어요.'
-    : (past ? '지난 일정이라 참석 변경은 할 수 없어요.' : '');
+    : ((!ALLOW_PAST_RSVP && past) ? '지난 일정이라 참석 변경은 할 수 없어요.' : '');
   if (ev.federation) {
     (ev.parts || []).forEach(part => {
       const block = document.createElement('div');
