@@ -59,7 +59,7 @@ function defaultData() {
     version: 2,
     settings: {
       appTitle: '대나무숲',
-      appSubtitle: '익명으로 남긴 속마음 · 건의 · 칭찬',
+      appSubtitle: 'WAVY 익명 소통 공간',
       notice: '서로 불편하지 않게, 선 넘는 내용은 운영진이 정리할 수 있어요.'
     },
     posts: [],
@@ -150,8 +150,11 @@ async function getData() {
   const removed = stripLegacyPrivateFields(merged);
   const migrated = migrateLegacySheetIds(merged);
   const hadSync = Object.prototype.hasOwnProperty.call(merged, 'sync');
+  // 부제목이 예전 기본 문구 그대로면 새 기본 문구로 (관리자가 직접 바꾼 문구는 유지)
+  const oldSubtitle = merged.settings.appSubtitle === '익명으로 남긴 속마음 · 건의 · 칭찬';
+  if (oldSubtitle) merged.settings.appSubtitle = seed.settings.appSubtitle;
   delete merged.sync;   // 구글시트 연동 상태값(더 이상 안 씀)
-  if (removed > 0 || migrated > 0 || hadSync) {
+  if (removed > 0 || migrated > 0 || hadSync || oldSubtitle) {
     await saveData(merged);
     if (removed) console.log(`[privacy] 저장돼 있던 개인정보 필드 ${removed}건을 삭제했습니다.`);
     if (migrated) console.log(`[migrate] 구글시트 글 ${migrated}건의 id를 해시 id로 바꿨습니다.`);

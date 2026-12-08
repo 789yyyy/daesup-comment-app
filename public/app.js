@@ -63,8 +63,9 @@ function updateAdminGate() {
 
 function applySettings() {
   const settings = state.settings || {};
-  $('#appTitle').textContent = settings.appTitle || '대나무숲';
-  $('#appSubtitle').textContent = settings.appSubtitle || '익명으로 남긴 속마음 · 건의 · 칭찬';
+  // 제목 자리는 로고 이미지라, 관리자 '제목' 설정은 로고 대체 텍스트와 브라우저 탭 제목에 쓴다
+  $('#appTitle').alt = settings.appTitle || '대나무숲';
+  $('#appSubtitle').textContent = settings.appSubtitle || 'WAVY 익명 소통 공간';
   $('#notice').textContent = settings.notice || '서로 불편하지 않게, 선 넘는 내용은 운영진이 정리할 수 있어요.';
   document.title = settings.appTitle || '대나무숲 댓글앱';
   $('#settingTitle').value = settings.appTitle || '';
