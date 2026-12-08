@@ -18,7 +18,6 @@ const state = {
   posts: [],
   comments: [],
   settings: {},
-  sync: {},
   adminOpen: false,
   adminVerified: false,
   adminPin: '',
@@ -436,31 +435,13 @@ function renderPosts() {
   }
 }
 
-
-function updateSyncStatus() {
-  const el = $('#sheetSyncStatus');
-  if (!el) return;
-  const sync = state.sync || {};
-  if (sync.lastError) {
-    el.textContent = `구글시트 연동 오류: ${sync.lastError}`;
-    el.classList.add('error');
-    return;
-  }
-  const count = Number(sync.lastCount || 0);
-  const time = sync.lastSuccess ? formatDate(sync.lastSuccess) : '아직 없음';
-  el.textContent = `구글시트 자동연동 ON · ${count}개 글 · 마지막 반영 ${time}`;
-  el.classList.remove('error');
-}
-
 function updateStateFromFeed(feed) {
   if (Object.prototype.hasOwnProperty.call(feed, 'adminView')) state.adminVerified = Boolean(feed.adminView);
   state.posts = feed.posts || [];
   state.comments = feed.comments || [];
   state.settings = feed.settings || {};
-  state.sync = feed.sync || {};
   if (Object.prototype.hasOwnProperty.call(feed, 'hiddenPosts')) state.hiddenPosts = feed.hiddenPosts || [];
   if (Object.prototype.hasOwnProperty.call(feed, 'hiddenComments')) state.hiddenComments = feed.hiddenComments || [];
-  updateSyncStatus();
   updateAdminGate();
   applySettings();
   updateCategoryFilter();
@@ -678,22 +659,6 @@ function bindEvents() {
     }
   });
 
-  const syncNowButton = $('#syncNow');
-  if (syncNowButton) {
-    syncNowButton.addEventListener('click', async () => {
-      try {
-        syncNowButton.disabled = true;
-        const result = await adminRequest('sync-now', {});
-        updateStateFromFeed(result.feed);
-        alert('구글시트 새 내용 반영 완료!');
-      } catch (error) {
-        alert(error.message);
-      } finally {
-        syncNowButton.disabled = false;
-      }
-    });
-  }
-
   const showHiddenPostsButton = $('#showHiddenPosts');
   if (showHiddenPostsButton) {
     showHiddenPostsButton.addEventListener('click', openHiddenPostsModal);
@@ -715,6 +680,8 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = $('#themeToggle');
   if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  // 모바일 브라우저 상단바 색도 배경 사진 톤에 맞춤
+  $('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#14110d' : '#d9c3a5');
 }
 
 function initTheme() {

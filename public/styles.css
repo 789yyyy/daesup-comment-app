@@ -404,17 +404,6 @@ h1 {
   margin-right: 2px;
 }
 
-.sync-status {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: #f4f9fd;
-}
-
-.sync-status.error {
-  background: #fff0f0;
-  color: var(--danger);
-}
-
 .admin-pin-actions {
   margin-top: 10px;
   justify-content: flex-start;
@@ -580,9 +569,258 @@ html[data-theme="dark"] .secondary-btn { background: #20344f; color: #bcd6ff; }
 html[data-theme="dark"] .ghost-btn { background: rgba(255,255,255,.06); color: #cdd9e5; border-color: var(--line); }
 html[data-theme="dark"] .danger-text { background: rgba(255,107,107,.14); border-color: rgba(255,107,107,.3); }
 html[data-theme="dark"] .danger-light-btn { background: rgba(255,107,107,.14); }
-html[data-theme="dark"] .sync-status { background: #16202e; }
 html[data-theme="dark"] .comment-count { background: #20344f; color: #bcd6ff; }
 html[data-theme="dark"] .comment-count:hover { background: #294263; }
 html[data-theme="dark"] .vote-btn { background: #0f1a2b; color: var(--muted); border-color: var(--line); }
 html[data-theme="dark"] .vote-btn.up.active { background: rgba(127,180,255,.18); color: #9ecbff; border-color: #4f9dff; }
 html[data-theme="dark"] .vote-btn.down.active { background: rgba(255,107,107,.18); color: #ff9b9b; border-color: #ff6b6b; }
+
+/* ===== 배경 사진 =====
+   가로 화면(PC)은 pc*, 세로 화면(모바일)은 moblie* 사진을 쓴다.
+   background-attachment: fixed는 iOS에서 안 먹어서, 화면에 고정된 레이어(::before)에 깐다. */
+:root {
+  --bg-image: url("/img/pcLight.jpg");
+}
+html[data-theme="dark"] {
+  --bg-image: url("/img/pcDark.jpg");
+}
+@media (orientation: portrait) {
+  :root { --bg-image: url("/img/moblieLight.jpg"); }
+  html[data-theme="dark"] { --bg-image: url("/img/moblieDark.jpg"); }
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg-image) center / cover no-repeat;
+  pointer-events: none;
+}
+
+/* ===== 낮 테마: 스크린샷(img/스크린샷 2026-12-08 134931.png) 스타일 =====
+   - 거의 투명한 유리 카드 + 흰 테두리, 뒤 사진은 블러로 비침
+   - 포인트 색은 주황, 카테고리는 빨간 알약, 닉네임·댓글수는 크림색 알약
+   다크 모드는 건드리지 않도록 :not([data-theme="dark"])로 범위를 묶는다. */
+html:not([data-theme="dark"]) {
+  --bg: #d9c3a5;
+  --card: rgba(255, 255, 255, 0.12);
+  --text: #2b2622;
+  --muted: #5e554d;
+  --line: rgba(255, 255, 255, 0.78);
+  --primary: #e07a3a;
+  --primary-dark: #c9652a;
+  --danger: #d9443f;
+  --cream: #fdf0e3;
+  --cream-text: #b5652c;
+  --glass-input: rgba(255, 255, 255, 0.35);
+  --shadow: 0 8px 30px rgba(60, 40, 20, 0.12);
+  --radius: 22px;
+}
+html:not([data-theme="dark"]) body { background: var(--bg); }
+
+/* 유리 카드 */
+html:not([data-theme="dark"]) .hero,
+html:not([data-theme="dark"]) .panel,
+html:not([data-theme="dark"]) .post-card,
+html:not([data-theme="dark"]) .status,
+html:not([data-theme="dark"]) .notice,
+html:not([data-theme="dark"]) .mini-card {
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+html:not([data-theme="dark"]) .hero,
+html:not([data-theme="dark"]) .panel,
+html:not([data-theme="dark"]) .post-card { border-radius: var(--radius); }
+html:not([data-theme="dark"]) .hero::after { display: none; }
+html:not([data-theme="dark"]) .notice,
+html:not([data-theme="dark"]) .mini-card { box-shadow: none; color: var(--text); }
+
+html:not([data-theme="dark"]) .logo-badge {
+  border-radius: 16px;
+  background: var(--primary);
+  box-shadow: none;
+}
+html:not([data-theme="dark"]) .eyebrow { color: var(--cream-text); }
+
+/* 버튼: 주황 알약 / 유리 알약 */
+html:not([data-theme="dark"]) .primary-btn,
+html:not([data-theme="dark"]) .comment-form button {
+  background: var(--primary);
+  color: #fff;
+  font-weight: 800;
+}
+html:not([data-theme="dark"]) .primary-btn:hover,
+html:not([data-theme="dark"]) .comment-form button:hover { background: var(--primary-dark); }
+html:not([data-theme="dark"]) .secondary-btn,
+html:not([data-theme="dark"]) .ghost-btn {
+  background: transparent;
+  border: 1.5px solid var(--line);
+  color: var(--text);
+  font-weight: 700;
+}
+html:not([data-theme="dark"]) .secondary-btn:hover,
+html:not([data-theme="dark"]) .ghost-btn:hover { background: rgba(255, 255, 255, .3); }
+html:not([data-theme="dark"]) .danger-text {
+  border: 0;
+  background: #fde8ea;
+  color: var(--danger);
+  font-weight: 700;
+}
+html:not([data-theme="dark"]) .danger-text:hover { background: #fbd5d9; }
+
+/* 입력창 */
+html:not([data-theme="dark"]) .field { color: var(--text); }
+html:not([data-theme="dark"]) .field input,
+html:not([data-theme="dark"]) .field select,
+html:not([data-theme="dark"]) .field textarea,
+html:not([data-theme="dark"]) .comment-form input {
+  background: var(--glass-input);
+  border: 1.5px solid var(--line);
+  color: var(--text);
+}
+html:not([data-theme="dark"]) .field input:focus,
+html:not([data-theme="dark"]) .field select:focus,
+html:not([data-theme="dark"]) .field textarea:focus,
+html:not([data-theme="dark"]) .comment-form input:focus {
+  border-color: var(--primary);
+}
+
+/* 글 카드 */
+html:not([data-theme="dark"]) .post-meta { color: var(--muted); font-size: 12px; }
+html:not([data-theme="dark"]) .chip {
+  padding: 4px 10px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+html:not([data-theme="dark"]) .post-nickname {
+  padding: 4px 10px;
+  background: var(--cream);
+  color: var(--cream-text);
+  font-size: 12px;
+  font-weight: 800;
+}
+html:not([data-theme="dark"]) .post-nickname::before { content: none; }
+html:not([data-theme="dark"]) .post-content {
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.75;
+  letter-spacing: 0;
+}
+html:not([data-theme="dark"]) .post-content a { color: var(--primary); }
+
+/* 추천/비추천: 추천은 크림+주황 테두리, 비추천은 흰 알약 */
+html:not([data-theme="dark"]) .vote-btn {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  background: #fff;
+  color: var(--text);
+  font-size: 12px;
+}
+html:not([data-theme="dark"]) .vote-btn.up {
+  background: var(--cream);
+  border-color: #e3a77a;
+  color: var(--cream-text);
+}
+html:not([data-theme="dark"]) .vote-btn:hover { border-color: var(--primary); }
+html:not([data-theme="dark"]) .vote-btn.up.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+html:not([data-theme="dark"]) .vote-btn.down.active {
+  background: #fde8ea;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* 댓글 */
+html:not([data-theme="dark"]) .comment-count {
+  padding: 5px 12px;
+  background: var(--cream);
+  color: var(--cream-text);
+  font-size: 12px;
+}
+html:not([data-theme="dark"]) .comment-count:hover { background: #fbe3cc; }
+html:not([data-theme="dark"]) .comment,
+html:not([data-theme="dark"]) .modal-comment {
+  background: rgba(255, 255, 255, .3);
+  color: var(--text);
+}
+html:not([data-theme="dark"]) .modal-comment-text { color: var(--text); }
+html:not([data-theme="dark"]) .ip-fingerprint { background: var(--cream); color: var(--cream-text); }
+
+/* 모달 */
+html:not([data-theme="dark"]) .modal { background: #fffaf5; }
+html:not([data-theme="dark"]) .modal-overlay { background: rgba(43, 38, 34, .45); }
+
+/* ===== 다크 테마: 낮 테마와 같은 투명도의 유리 카드 =====
+   카드 12%, 입력창 35%, 댓글 30% — 낮 테마와 같은 값.
+   어두운 사진 위라 입력창·댓글은 검은 유리로 깔아야 밝은 글자가 읽힌다. */
+html[data-theme="dark"] {
+  --card: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.28);
+  --glass-input: rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] body { background: #14110d; }
+html[data-theme="dark"] .hero,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .post-card,
+html[data-theme="dark"] .status,
+html[data-theme="dark"] .notice,
+html[data-theme="dark"] .mini-card {
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+html[data-theme="dark"] .hero,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .post-card { border-radius: 22px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+html[data-theme="dark"] .notice,
+html[data-theme="dark"] .mini-card { box-shadow: none; color: var(--text); }
+html[data-theme="dark"] .hero::after { display: none; }
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .field textarea,
+html[data-theme="dark"] .comment-form input {
+  background: var(--glass-input);
+  border: 1.5px solid var(--line);
+}
+html[data-theme="dark"] .field select option { background: #1b1814; }
+html[data-theme="dark"] .comment,
+html[data-theme="dark"] .modal-comment { background: rgba(0, 0, 0, .3); }
+
+/* ===== 헤더: 카드·대숲 마크 없이 사진 위에 바로 글자 =====
+   낮/다크 테마 규칙보다 뒤에, 같은 강도의 선택자로 덮어쓴다. */
+html:not([data-theme="dark"]) .hero,
+html[data-theme="dark"] .hero {
+  padding: 8px 4px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.hero::after { display: none; }
+.hero-top { justify-content: flex-end; }
+.hero .eyebrow { margin-top: 4px; }
+/* 카드가 없어진 헤더 글자가 사진 무늬에 묻히지 않도록 은은한 글로우 */
+html:not([data-theme="dark"]) .hero h1,
+html:not([data-theme="dark"]) .hero .eyebrow,
+html:not([data-theme="dark"]) .hero .subtitle {
+  text-shadow: 0 0 14px rgba(255, 255, 255, .9), 0 0 4px rgba(255, 255, 255, .8);
+}
+html:not([data-theme="dark"]) .hero .subtitle { color: #3d342c; font-weight: 600; }
+html:not([data-theme="dark"]) .hero .eyebrow { color: #a5521d; }
+html[data-theme="dark"] .hero h1,
+html[data-theme="dark"] .hero .eyebrow,
+html[data-theme="dark"] .hero .subtitle {
+  text-shadow: 0 0 14px rgba(0, 0, 0, .9), 0 0 4px rgba(0, 0, 0, .8);
+}

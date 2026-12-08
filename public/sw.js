@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daesup-app-v6-network-first';
+const CACHE_NAME = 'daesup-app-v7-network-first';
 const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon.svg'];
 
 self.addEventListener('install', event => {
